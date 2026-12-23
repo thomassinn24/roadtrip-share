@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Working on task 1.**
+Status: **plan approved 2026-12-23. Task 1 done; next is task 2.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -21,7 +21,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 ## Tasks (~30–45 min each, in order)
 
 ### Finish the skeleton and deploy it
-- [ ] 1. Review the diff and commit the current work (the web app and CORS).
+- [x] 1. Review the diff and commit the current work (the web app and CORS).
 - [ ] 2. Make the API load `api/.env`, then check that changing `WEB_ORIGIN` really changes behavior.
 - [ ] 3. Turn on TypeScript `strict` mode in the web app, before the map code exists.
 - [ ] 4. Make missing environment variables fail loudly in production instead of falling back to localhost.
@@ -74,6 +74,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Mobile layout
 - Seed trips for the demo
 - Use the same TypeScript version in api/ and web/
+- Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 1: walk through the diff, then commit.
+Task 2: make the API load `api/.env`.
