@@ -12,7 +12,11 @@ Users publish road trips with stops, notes, photos and a driving route on a map.
 - OpenRouteService for routing and place search, called only from the API so the key stays private
 - Deploy web to Vercel and api to Render
 
-## Demo scope
+## MVP (current focus)
+One flow: enter a start and end, add stops, see the driving route on a map, save the trip. Deployed.
+Until the MVP is deployed, only work on tasks this flow needs. Everything else goes in the Backlog in TODO.md, including the full demo scope below.
+
+## Full demo scope (after the MVP)
 1. Login
 2. Trip editor: add, remove and reorder stops, with map and driving route
 3. Publish a trip, public trip page, simple Explore list
@@ -43,11 +47,29 @@ Out of scope: search filters, saved trips, costs, comments, likes, profiles, adm
 6. Photos
 7. Mobile layout, error handling, seed trips
 
-## How to work with me
-- Do one small step at a time, then stop and wait for me.
-- Before each step, explain the plan and any important decision in plain language.
-- You can write setup and styling. For the database schema, ownership checks, routing logic and Recreate, guide me with hints and let me write the first version, then review it.
-- After each step, tell me how to test it and ask me one interview-style question about it.
-- Keep the code simple, and ask before adding a library or going beyond scope.
-- Add important decisions to DECISIONS.md: what we chose, what we rejected and why.
-- Suggest a commit after each working step.
+## Working rules
+The plan and task list live in TODO.md. I need to understand and defend every line in interviews, and I've been inconsistent, so keep the work in small pieces.
+
+### Teach first, then ask
+- I'm new to most of this stack. Before asking me about a decision or using a new tool, explain it in plain English with a small example from this project. Then ask.
+- Ask about an existing technical decision only when we reach the code it affects, not all at once.
+
+### Each task
+- Do one task at a time from TODO.md, with small diffs. No unrelated changes. Stop and wait for me when it's done.
+- Before coding, tell me the approach and one alternative, in plain language.
+- Choose the simplest code that works. Use clear names and match the existing style. Comments explain why, not what.
+- Don't add a dependency or abstraction without explaining why we need it now, and ask before adding it.
+- Let me write the core logic first (database schema, ownership checks, routing logic, Recreate): give me hints, then review my version honestly. You can write boilerplate, setup and styling.
+- Test important behavior and failure cases, and run the tests before saying something is done.
+
+### After each task
+- Have me explain the change in my own words. Correct me if I'm wrong, and don't move on until I get it.
+- Tell me how to test it, ask me one interview-style question about it, and suggest a commit.
+
+### Records and scope
+- Record real decisions in DECISIONS.md: what we chose, what we rejected, why, and the downside. Never make up reasons or results.
+- If I ask for extra features before the first version is done, remind me and add them to the Backlog in TODO.md.
+
+### Sessions
+- "start session": tell me where we left off (from TODO.md) and give me one task.
+- "end session": update TODO.md and write down the exact next step.

@@ -1,0 +1,79 @@
+# TODO
+
+Status: **plan approved 2026-12-23. Working on task 1.**
+
+## What "finished" means for the MVP
+One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
+
+The MVP is done when all of these are true:
+- [ ] On the live Vercel site, I can search for a start and an end and add stops in between.
+- [ ] The map shows the stops and the driving route between them.
+- [ ] If routing fails, I see a clear error instead of a broken page.
+- [ ] Clicking Save stores the trip, its stops and its route in the database.
+- [ ] Opening the saved trip's link shows it again, which proves the save worked.
+- [ ] Trip IDs are random and unguessable, because the link is the only thing protecting a trip.
+- [ ] API input is validated, requests have size limits and rate limits, the OpenRouteService key stays on the API, and RLS is on for every table.
+- [ ] Tests cover saving a trip and rejecting bad input, and they pass.
+- [ ] I can explain every file in my own words.
+
+There's no login in the MVP. A saved trip can be viewed by anyone with its link, and it can't be edited after saving. Since there's no edit endpoint, nobody can change someone else's trip.
+
+## Tasks (~30–45 min each, in order)
+
+### Finish the skeleton and deploy it
+- [ ] 1. Review the diff and commit the current work (the web app and CORS).
+- [ ] 2. Make the API load `api/.env`, then check that changing `WEB_ORIGIN` really changes behavior.
+- [ ] 3. Turn on TypeScript `strict` mode in the web app, before the map code exists.
+- [ ] 4. Make missing environment variables fail loudly in production instead of falling back to localhost.
+- [ ] 5. Pick a test runner and write the first API test (`GET /health`).
+- [ ] 6. Deploy the API to Render and check `/health` on the live URL.
+- [ ] 7. Deploy the web app to Vercel, point it at the live API, and set `WEB_ORIGIN` on Render.
+- [ ] 8. Write a short README: what the app is, the live links, and how to run it locally.
+
+### Place search
+- [ ] 9. Get an OpenRouteService key, and add `GET /places?q=` to the API, which calls ORS place search. Check it by hand.
+- [ ] 10. Validate the `q` query on `/places`, with a test that rejects an empty query.
+- [ ] 11. Web: a search box that calls `/places` and lists the results.
+- [ ] 12. Web: pick a start, an end and stops from the results into a list kept in React state.
+
+### Map
+- [ ] 13. Web: add MapLibre (ask first) and show an empty map with OpenFreeMap tiles.
+- [ ] 14. Web: show the chosen places as markers on the map.
+
+### Route
+- [ ] 15. API: `POST /route` takes the stop coordinates, calls ORS directions and returns the route. I write the routing logic.
+- [ ] 16. API: validate `/route` input, and add tests for bad input and for ORS failing.
+- [ ] 17. Web: draw the route line on the map.
+- [ ] 18. Web: show distance and duration, or a clear error if routing failed.
+
+### Save
+- [ ] 19. Create the Supabase project and put the connection string in `api/.env`.
+- [ ] 20. Add Prisma and write the Trip model with a random, unguessable ID (I write it, Claude gives hints). Run the first migration.
+- [ ] 21. Write the Stop and Leg models and run the migration.
+- [ ] 22. Turn on RLS for every table and check that it's on.
+- [ ] 23. API: validate `POST /trips` input, with tests for bad input.
+- [ ] 24. API: save the trip, stops and route in one transaction (I write it), with a test for a valid save.
+- [ ] 25. API: `GET /trips/:id`, with a test for an unknown ID.
+- [ ] 26. Web: a Save button that saves the trip and shows its link.
+- [ ] 27. Web: a page that opens a saved trip from its link.
+
+### Protect the API and ship
+- [ ] 28. Limit request body size, with a test that an oversized request is rejected.
+- [ ] 29. Add rate limiting (ask before adding a library), with a test that too many requests are rejected.
+- [ ] 30. Add the ORS key and database URL on Render, redeploy, and run through the whole flow on the live site.
+
+## Backlog (not until the MVP is deployed)
+- Login, users and ownership checks
+- Publish, public trip page and Explore list
+- Recreate Trip, with tests (the most important feature after the MVP)
+- Remove and reorder stops
+- Editing a trip after it's saved
+- Days and notes on stops
+- Straight-line fallback with a retry button when routing fails
+- One photo per stop, with GPS metadata stripped
+- Mobile layout
+- Seed trips for the demo
+- Use the same TypeScript version in api/ and web/
+
+## Next step
+Task 1: walk through the diff, then commit.
