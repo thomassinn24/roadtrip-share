@@ -4,11 +4,12 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-25, after task 6.
+Last updated: 2026-12-25, after task 7.
 
 ## The pieces
 
-Live API: https://roadtrip-share.onrender.com/health
+Live site: https://roadtrip-share.vercel.app (web, on Vercel)
+Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 
 ```
  Browser                        Our server                  Outside services
