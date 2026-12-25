@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-24, after task 4.
+Last updated: 2026-12-24, after task 5.
 
 ## The pieces
 
@@ -55,6 +55,11 @@ Code goes in git, and settings live outside it.
 - **Live:** settings are entered in the Render and Vercel dashboards.
 - **Documented:** each app's `.env.example` lists the settings without their real values.
 - Anything named `VITE_...` is built into the browser code, so it's public. Secrets never get that prefix.
+
+## Testing
+- **API:** run `npm test` in `api/`. It uses Node's built-in test runner. Tests start the real app on a random free port and send real HTTP requests, so they check exactly what a browser would receive.
+- **Covered now:** `/health` returns ok, the CORS header allows only the web origin, and the API refuses to start without `WEB_ORIGIN`.
+- **Planned:** input validation, routing failures, the save transaction, and size and rate limits.
 
 ## Interview deep-dive points
 

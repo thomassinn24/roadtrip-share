@@ -7,6 +7,14 @@
 - **Why:** anything sent to the browser can be read by users. The OpenRouteService key has to stay secret, so ORS calls must come from a server. With one API in the middle, validation, size limits and rate limits also live in one place.
 - **Downside:** there's a second app to write, deploy and keep running, and every request takes an extra hop. On Render's free plan, the API can be slow to respond after it has been idle.
 
+## Node's built-in test runner, calling the real app over HTTP
+- **How this was decided:** Claude picked this (2026-12-24).
+- **Chose:** `node:test` with `node:assert`, run through `tsx --test` (`npm test` in api/). Each test file starts the real Express app on port 0 (the OS picks a free port) and calls it with the built-in `fetch`.
+- **Rejected:** Vitest or Jest with Supertest. They're popular and have nicer output and mocking, but they add dependencies we don't need yet.
+- **Why:** no new dependencies, and the tests send real HTTP requests, so they check what a browser would actually get (status, JSON, CORS header). This works because `app.ts` and `index.ts` are separate files.
+- **Downside:** fewer conveniences than Vitest (less helpful diffs, more manual mocking). Once tests call OpenRouteService or the database, we'll have to decide how to fake those, and that may be the moment to switch.
+- **Checked:** changing `/health` to return `"broken"` made the first test fail, so the tests do catch regressions.
+
 ## Missing settings stop the app instead of falling back to localhost
 - **How this was decided:** Claude picked this (2026-12-24) after the audit found silent fallbacks.
 - **Chose:** the API throws at startup if `WEB_ORIGIN` is missing, and the web build fails if `VITE_API_URL` is missing (checked in `vite.config.ts`). Both apps now need their `.env` file locally.
