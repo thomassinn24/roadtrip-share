@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–10 done; both apps are live. Next is task 11 (web search box).**
+Status: **plan approved 2026-12-23. Tasks 1–11 done; both apps are live. Next is task 12 (pick start, end and stops).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -33,7 +33,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 ### Place search
 - [x] 9. Get an OpenRouteService key, and add `GET /places?q=` to the API, which calls ORS place search. Check it by hand.
 - [x] 10. Validate the `q` query on `/places`, with a test that rejects an empty query.
-- [ ] 11. Web: a search box that calls `/places` and lists the results.
+- [x] 11. Web: a search box that calls `/places` and lists the results.
 - [ ] 12. Web: pick a start, an end and stops from the results into a list kept in React state.
 
 ### Map
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 11: web search box that calls `/places` and lists the results.
+Task 12: pick a start, an end and stops from the search results into a list kept in React state.

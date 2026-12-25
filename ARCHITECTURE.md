@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-25, after task 10.
+Last updated: 2026-12-25, after task 11.
 
 ## The pieces
 
@@ -25,7 +25,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 
 | Piece | Job | Status |
 |---|---|---|
-| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: page that calls `/health` |
+| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search. Planned: routing (tasks 15–18) |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
@@ -34,15 +34,15 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 ## Main request flows
 
 **Health check (built)**
-1. The browser loads the React app from Vite (locally) or Vercel (live).
-2. `App.tsx` calls `GET {VITE_API_URL}/health`.
-3. The API answers `{"status":"ok"}` and adds a CORS header allowing only the web app's origin.
+Render calls `GET /health` to decide whether a deploy is live. The web page stopped calling it in task 11, once the search box took over proving the connection.
 
-**Place search (built on the API, browser side planned)**
-1. The browser calls `GET /places?q=Seattle`. The API rejects a missing, blank, repeated (`?q=a&q=b`) or over-100-character `q` with `400`, before ORS is called, so bad input can't use up the quota.
-2. The API sends the search to ORS with the key in the `Authorization` header, asking for up to 5 results.
-3. ORS returns GeoJSON, which stores coordinates as `[lng, lat]`. The API turns that into `[{name, lat, lng}]`, so the browser never has to deal with ORS's format.
-4. If ORS fails, the API returns `502` with a friendly message and logs the real error. 502 means our server is fine, but something it depends on failed.
+**Place search (built)**
+1. The user types in the search box and presses Enter or Search. It searches on submit rather than on every keystroke, which keeps it simple and saves ORS quota. The button is disabled while a search runs, so double clicks don't send duplicate requests.
+2. `searchPlaces()` in `web/src/api.ts` calls `GET /places?q=Seattle`, building the URL with `URL` so special characters are encoded. The API rejects a missing, blank, repeated (`?q=a&q=b`) or over-100-character `q` with `400`, before ORS is called, so bad input can't use up the quota.
+3. The API sends the search to ORS with the key in the `Authorization` header, asking for up to 5 results.
+4. ORS returns GeoJSON, which stores coordinates as `[lng, lat]`. The API turns that into `[{name, lat, lng}]`, so the browser never has to deal with ORS's format.
+5. If ORS fails, the API returns `502` with a friendly message and logs the real error. 502 means our server is fine, but something it depends on failed.
+6. The page shows one of four states: nothing yet (`results` is `null`), a list of places, "No places found" (an empty list, which is different from `null`), or "Search failed" if the API is unreachable or returns an error.
 
 **Build and save a trip (planned)**
 1. The user types a place and picks a result from `/places`.
@@ -69,6 +69,7 @@ Code goes in git, and settings live outside it.
 - **API:** run `npm test` in `api/`. It uses Node's built-in test runner. Tests start the real app on a random free port and send real HTTP requests, so they check exactly what a browser would receive.
 - **Covered now:** `/health` returns ok, the CORS header allows only the web origin, `/places` rejects bad `q` values with 400 (missing, empty, spaces only, too long, repeated), and the API refuses to start without `WEB_ORIGIN`.
 - **How the validation tests prove ORS wasn't called:** tests use a fake key, so any request that reached ORS would come back as 502. Getting 400 shows validation stopped it first. Removing the check makes 5 tests fail.
+- **Web app:** no automated tests yet. Task 11 was checked by hand in a browser: results for "Springfield", "No places found" for nonsense, and "Search failed" with the API stopped. Adding Vitest and React Testing Library is a separate decision (a new dependency).
 - **Planned:** routing failures, a faked ORS so tests can cover successful searches without the network, the save transaction, and size and rate limits.
 
 ## Interview deep-dive points

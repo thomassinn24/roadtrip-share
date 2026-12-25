@@ -10,3 +10,51 @@ main {
   margin: 0 auto;
   padding: 3rem 1.5rem;
 }
+
+.search label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.search-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.search-row input {
+  flex: 1;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  border: 1px solid #c4c9cf;
+  border-radius: 6px;
+}
+
+.search-row button {
+  padding: 0.5rem 1rem;
+  font: inherit;
+  color: white;
+  background: #2f6f4f;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.search-row button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.results {
+  padding: 0;
+  list-style: none;
+}
+
+.results li {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #e3e5e8;
+}
+
+.error {
+  color: #b42318;
+}
