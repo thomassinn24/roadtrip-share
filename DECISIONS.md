@@ -7,6 +7,13 @@
 - **Why:** anything sent to the browser can be read by users. The OpenRouteService key has to stay secret, so ORS calls must come from a server. With one API in the middle, validation, size limits and rate limits also live in one place.
 - **Downside:** there's a second app to write, deploy and keep running, and every request takes an extra hop. On Render's free plan, the API can be slow to respond after it has been idle.
 
+## Host the API on Render, not AWS
+- **How this was decided:** I asked about AWS, Claude compared the options, and I chose to stay with Render (2026-12-25).
+- **Chose:** a Render web service on the free plan, built from the `api/` folder of the GitHub repo.
+- **Rejected:** AWS. App Runner, the AWS service closest to Render, stopped taking new customers on 2026-04-30. Lambda with a Function URL would need an adapter library and a deploy script. ECS Express Mode and EC2 need more setup and cost money every month. New AWS accounts get credits, but a Free plan account closes after 6 months.
+- **Why:** Render takes minutes to set up, includes HTTPS (required because the Vercel site uses HTTPS), and its free plan has no end date. That keeps the two weeks for the actual trip features.
+- **Downside:** the free plan sleeps after about 15 minutes without traffic, so the first request after that can take up to a minute. There's also no AWS experience to point to on my resume.
+
 ## Node's built-in test runner, calling the real app over HTTP
 - **How this was decided:** Claude picked this (2026-12-24).
 - **Chose:** `node:test` with `node:assert`, run through `tsx --test` (`npm test` in api/). Each test file starts the real Express app on port 0 (the OS picks a free port) and calls it with the built-in `fetch`.
