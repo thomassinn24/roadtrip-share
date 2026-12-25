@@ -1,0 +1,81 @@
+# Architecture
+
+Road Trip Share lets you build a road trip (a start, an end and stops), see the driving route on a map, and save it with a shareable link.
+
+This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
+
+Last updated: 2026-12-24, after task 2.
+
+## The pieces
+
+```
+ Browser                        Our server                  Outside services
+┌──────────────────┐  HTTPS   ┌──────────────────┐  HTTPS   ┌───────────────────────┐
+│ web/ (React)     │ ───────▶ │ api/ (Express)   │ ───────▶ │ OpenRouteService      │
+│ hosted on Vercel │ ◀─────── │ hosted on Render │          │ (place search, routes)│
+└──────────────────┘   JSON   │                  │  SQL     ├───────────────────────┤
+         │                    │                  │ ───────▶ │ Supabase Postgres     │
+         │ map tiles          └──────────────────┘          └───────────────────────┘
+         ▼
+ OpenFreeMap (public, no key)
+```
+
+| Piece | Job | Status |
+|---|---|---|
+| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: page that calls `/health` |
+| `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, CORS, `.env` loading |
+| OpenRouteService | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. | Planned (tasks 9–18) |
+| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
+| MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Planned (tasks 13–14) |
+
+## Main request flows
+
+**Health check (built)**
+1. The browser loads the React app from Vite (locally) or Vercel (live).
+2. `App.tsx` calls `GET {VITE_API_URL}/health`.
+3. The API answers `{"status":"ok"}` and adds a CORS header allowing only the web app's origin.
+
+**Build and save a trip (planned)**
+1. The user types a place. The browser calls `GET /places?q=...`, and the API adds the ORS key and forwards the search.
+2. The user picks a start, an end and stops. These live in React state until the trip is saved.
+3. The browser sends the stop coordinates to `POST /route`. The API asks ORS for directions and returns the line, distance and duration. The map draws the line.
+4. Save sends `POST /trips`. The API validates the input and writes the Trip, its Stops and its Legs in **one database transaction**, then returns a random trip ID.
+5. Opening `/trips/:id` loads the trip with `GET /trips/:id`.
+
+## Data model (planned, MVP subset)
+- **Trip:** random unguessable `id`, `title`, `createdAt`
+- **Stop:** `tripId`, `position` (its order in the trip), `name`, `lat`, `lng`
+- **Leg:** `tripId`, from stop, to stop, `distance`, `duration`, route `geometry`
+
+The full design adds User, Photo, visibility and `recreatedFromId` after the MVP (see CLAUDE.md).
+
+## Configuration
+Code goes in git, and settings live outside it.
+- **Locally:** `api/.env` (loaded with Node's `--env-file` flag) and `web/.env`. Git ignores both.
+- **Live:** settings are entered in the Render and Vercel dashboards.
+- **Documented:** each app's `.env.example` lists the settings without their real values.
+- Anything named `VITE_...` is built into the browser code, so it's public. Secrets never get that prefix.
+
+## Interview deep-dive points
+
+**Why put an API between the browser and the database?**
+Anything sent to the browser can be read by users, so the ORS key has to stay on a server. Having one API also puts validation, size limits and rate limits in one place. The cost is a second app to deploy, an extra network hop, and slow first responses on Render's free plan.
+
+**CORS is not security.**
+CORS only controls which web pages a browser lets read our responses. Tools like curl or scripts ignore it completely. Real protection has to live in the API: validation, rate limits and, later, authentication.
+
+**Why unguessable trip IDs? (planned)**
+With no login, a trip's link is the only thing standing between it and everyone else. That's a "capability URL", like an unlisted YouTube link. Sequential IDs (`/trips/1`, `/trips/2`) would let anyone list every trip. The tradeoff: anyone who has the link can see the trip, and there's no way to revoke a link without changing the ID.
+
+**Why save a trip in one transaction? (planned)**
+A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway, a trip with missing stops would be saved. A transaction means either everything is written or nothing is.
+
+**Failure modes to know**
+- **ORS is down or slow:** routing fails. The MVP shows a clear error. A straight-line fallback with retry is in the backlog.
+- **The browser caches `/health`:** the page could say "ok" while the API is down. We saw this happen locally (fix in the backlog).
+- **A setting is missing in production:** the code currently falls back to localhost, so the failure is silent. Task 4 makes it fail loudly at startup.
+
+**What would change at scale**
+- Cache popular ORS results, since place search and routes for the same inputs rarely change.
+- Move rate limiting from the API's memory to a shared store such as Redis, once there's more than one API server.
+- Store route geometry more compactly, or in PostGIS if we ever need queries like "trips near me".

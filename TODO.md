@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Task 1 done; next is task 2.**
+Status: **plan approved 2026-12-23. Tasks 1–2 done; next is task 3.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -14,7 +14,7 @@ The MVP is done when all of these are true:
 - [ ] Trip IDs are random and unguessable, because the link is the only thing protecting a trip.
 - [ ] API input is validated, requests have size limits and rate limits, the OpenRouteService key stays on the API, and RLS is on for every table.
 - [ ] Tests cover saving a trip and rejecting bad input, and they pass.
-- [ ] I can explain every file in my own words.
+- [ ] ARCHITECTURE.md explains how every part works and why, well enough to answer deep-dive interview questions.
 
 There's no login in the MVP. A saved trip can be viewed by anyone with its link, and it can't be edited after saving. Since there's no edit endpoint, nobody can change someone else's trip.
 
@@ -22,7 +22,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 
 ### Finish the skeleton and deploy it
 - [x] 1. Review the diff and commit the current work (the web app and CORS).
-- [ ] 2. Make the API load `api/.env`, then check that changing `WEB_ORIGIN` really changes behavior.
+- [x] 2. Make the API load `api/.env`, then check that changing `WEB_ORIGIN` really changes behavior.
 - [ ] 3. Turn on TypeScript `strict` mode in the web app, before the map code exists.
 - [ ] 4. Make missing environment variables fail loudly in production instead of falling back to localhost.
 - [ ] 5. Pick a test runner and write the first API test (`GET /health`).
@@ -41,18 +41,18 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [ ] 14. Web: show the chosen places as markers on the map.
 
 ### Route
-- [ ] 15. API: `POST /route` takes the stop coordinates, calls ORS directions and returns the route. I write the routing logic.
+- [ ] 15. API: `POST /route` takes the stop coordinates, calls ORS directions and returns the route.
 - [ ] 16. API: validate `/route` input, and add tests for bad input and for ORS failing.
 - [ ] 17. Web: draw the route line on the map.
 - [ ] 18. Web: show distance and duration, or a clear error if routing failed.
 
 ### Save
 - [ ] 19. Create the Supabase project and put the connection string in `api/.env`.
-- [ ] 20. Add Prisma and write the Trip model with a random, unguessable ID (I write it, Claude gives hints). Run the first migration.
+- [ ] 20. Add Prisma and write the Trip model with a random, unguessable ID. Run the first migration.
 - [ ] 21. Write the Stop and Leg models and run the migration.
 - [ ] 22. Turn on RLS for every table and check that it's on.
 - [ ] 23. API: validate `POST /trips` input, with tests for bad input.
-- [ ] 24. API: save the trip, stops and route in one transaction (I write it), with a test for a valid save.
+- [ ] 24. API: save the trip, stops and route in one transaction, with a test for a valid save.
 - [ ] 25. API: `GET /trips/:id`, with a test for an unknown ID.
 - [ ] 26. Web: a Save button that saves the trip and shows its link.
 - [ ] 27. Web: a page that opens a saved trip from its link.
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 2: make the API load `api/.env`.
+Task 3: turn on TypeScript `strict` mode in the web app.

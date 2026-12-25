@@ -48,23 +48,17 @@ Out of scope: search filters, saved trips, costs, comments, likes, profiles, adm
 7. Mobile layout, error handling, seed trips
 
 ## Working rules
-The plan and task list live in TODO.md. I need to understand and defend every line in interviews, and I've been inconsistent, so keep the work in small pieces.
-
-### Teach first, then ask
-- I'm new to most of this stack. Before asking me about a decision or using a new tool, explain it in plain English with a small example from this project. Then ask.
-- Ask about an existing technical decision only when we reach the code it affects, not all at once.
+The plan and task list live in TODO.md. Changed 2026-12-24: the goal is an app whose architecture and decisions I can explain and defend in depth in interviews. No quizzes, say-backs or teaching exercises.
 
 ### Each task
-- Do one task at a time from TODO.md, with small diffs. No unrelated changes. Stop and wait for me when it's done.
-- Before coding, tell me the approach and one alternative, in plain language.
+- Claude writes the code, one task from TODO.md at a time, with small focused diffs. No unrelated changes.
 - Choose the simplest code that works. Use clear names and match the existing style. Comments explain why, not what.
-- Don't add a dependency or abstraction without explaining why we need it now, and ask before adding it.
-- Let me write the core logic first (database schema, ownership checks, routing logic, Recreate): give me hints, then review my version honestly. You can write boilerplate, setup and styling.
+- For setup and technical choices, pick the straightforward option and say why in a line or two. Ask me only about product or scope decisions, and before adding a dependency.
 - Test important behavior and failure cases, and run the tests before saying something is done.
 
 ### After each task
-- Have me explain the change in my own words. Correct me if I'm wrong, and don't move on until I get it.
-- Tell me how to test it, ask me one interview-style question about it, and suggest a commit.
+- Give a short summary: what changed, how to test it, and a suggested commit and push.
+- Keep ARCHITECTURE.md current: how the pieces fit, the main request flows, the data model, and interview deep-dive points (tradeoffs, failure modes, what would change at scale). Mark what is built versus planned.
 
 ### Records and scope
 - Record real decisions in DECISIONS.md: what we chose, what we rejected, why, and the downside. Never make up reasons or results.

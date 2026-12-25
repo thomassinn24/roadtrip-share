@@ -7,6 +7,13 @@
 - **Why:** anything sent to the browser can be read by users. The OpenRouteService key has to stay secret, so ORS calls must come from a server. With one API in the middle, validation, size limits and rate limits also live in one place.
 - **Downside:** there's a second app to write, deploy and keep running, and every request takes an extra hop. On Render's free plan, the API can be slow to respond after it has been idle.
 
+## Load api/.env with Node's built-in --env-file flag
+- **How this was decided:** I asked Claude to pick the most straightforward option (2026-12-24).
+- **Chose:** `tsx watch --env-file=.env` in the `dev` script only. In production, Render supplies the settings directly, so the `start` script doesn't load a file.
+- **Rejected:** the `dotenv` library, which would mean adding a package to do something Node now does by itself.
+- **Why:** it's one line with no new dependency.
+- **Downside:** the API won't start locally without an `api/.env` file, so anyone who clones the repo has to copy `.env.example` first. The README (task 8) has to say this. It also needs Node 20.6 or newer, which our `"node": ">=22"` setting already requires.
+
 ## Separate app.ts and index.ts in the API
 - **Chose:** `app.ts` defines the routes and `index.ts` starts the server.
 - **Rejected:** one file that does both.
