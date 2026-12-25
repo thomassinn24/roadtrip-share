@@ -7,6 +7,13 @@
 - **Why:** anything sent to the browser can be read by users. The OpenRouteService key has to stay secret, so ORS calls must come from a server. With one API in the middle, validation, size limits and rate limits also live in one place.
 - **Downside:** there's a second app to write, deploy and keep running, and every request takes an extra hop. On Render's free plan, the API can be slow to respond after it has been idle.
 
+## Missing settings stop the app instead of falling back to localhost
+- **How this was decided:** Claude picked this (2026-12-24) after the audit found silent fallbacks.
+- **Chose:** the API throws at startup if `WEB_ORIGIN` is missing, and the web build fails if `VITE_API_URL` is missing (checked in `vite.config.ts`). Both apps now need their `.env` file locally.
+- **Rejected:** keeping the localhost fallbacks, or falling back only in development.
+- **Why:** with fallbacks, forgetting a setting on Render or Vercel deploys "successfully", but the site can't reach the API, and the only clue is a CORS error in the browser console. Failing at startup or build time puts a clear message in the deploy log, before any user sees it. Treating development and production the same way also means one rule to remember.
+- **Downside:** someone who clones the repo must create both `.env` files before anything runs. `VITE_API_URL` is fixed when the site is built, so changing it on Vercel needs a rebuild.
+
 ## Load api/.env with Node's built-in --env-file flag
 - **How this was decided:** I asked Claude to pick the most straightforward option (2026-12-24).
 - **Chose:** `tsx watch --env-file=.env` in the `dev` script only. In production, Render supplies the settings directly, so the `start` script doesn't load a file.

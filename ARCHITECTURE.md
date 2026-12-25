@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-24, after task 2.
+Last updated: 2026-12-24, after task 4.
 
 ## The pieces
 
@@ -23,7 +23,7 @@ Last updated: 2026-12-24, after task 2.
 | Piece | Job | Status |
 |---|---|---|
 | `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: page that calls `/health` |
-| `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, CORS, `.env` loading |
+| `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. | Planned (tasks 9–18) |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Planned (tasks 13–14) |
@@ -73,7 +73,7 @@ A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway,
 **Failure modes to know**
 - **ORS is down or slow:** routing fails. The MVP shows a clear error. A straight-line fallback with retry is in the backlog.
 - **The browser caches `/health`:** the page could say "ok" while the API is down. We saw this happen locally (fix in the backlog).
-- **A setting is missing in production:** the code currently falls back to localhost, so the failure is silent. Task 4 makes it fail loudly at startup.
+- **A setting is missing:** the API refuses to start and the web build fails, each with a message naming the missing setting. That's deliberate: the failure shows up in the Render or Vercel deploy log instead of as a broken site.
 
 **What would change at scale**
 - Cache popular ORS results, since place search and routes for the same inputs rarely change.

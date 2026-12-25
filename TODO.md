@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–2 done; next is task 3.**
+Status: **plan approved 2026-12-23. Tasks 1–4 done; next is task 5.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -23,8 +23,8 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 ### Finish the skeleton and deploy it
 - [x] 1. Review the diff and commit the current work (the web app and CORS).
 - [x] 2. Make the API load `api/.env`, then check that changing `WEB_ORIGIN` really changes behavior.
-- [ ] 3. Turn on TypeScript `strict` mode in the web app, before the map code exists.
-- [ ] 4. Make missing environment variables fail loudly in production instead of falling back to localhost.
+- [x] 3. Turn on TypeScript `strict` mode in the web app, before the map code exists.
+- [x] 4. Make missing environment variables fail loudly in production instead of falling back to localhost.
 - [ ] 5. Pick a test runner and write the first API test (`GET /health`).
 - [ ] 6. Deploy the API to Render and check `/health` on the live URL.
 - [ ] 7. Deploy the web app to Vercel, point it at the live API, and set `WEB_ORIGIN` on Render.
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 3: turn on TypeScript `strict` mode in the web app.
+Task 5: pick a test runner and write the first API test.
