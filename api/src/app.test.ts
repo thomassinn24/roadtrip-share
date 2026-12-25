@@ -38,6 +38,23 @@ test("responses allow only the web app's origin", async () => {
   assert.equal(response.headers.get("access-control-allow-origin"), WEB_ORIGIN);
 });
 
+// If validation let any of these through, the request would reach ORS with the fake
+// test key and come back as 502, so expecting 400 proves ORS was never called.
+for (const [description, search] of [
+  ["missing", ""],
+  ["empty", "?q="],
+  ["only spaces", "?q=%20%20%20"],
+  ["longer than 100 characters", `?q=${"a".repeat(101)}`],
+  ["given twice", "?q=Seattle&q=Portland"],
+]) {
+  test(`GET /places rejects a q that is ${description}`, async () => {
+    const response = await fetch(`${baseUrl}/places${search}`);
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "q must be between 1 and 100 characters." });
+  });
+}
+
 test("the API refuses to start without WEB_ORIGIN", async () => {
   const env = { ...process.env };
   delete env.WEB_ORIGIN;

@@ -7,6 +7,13 @@
 - **Why:** anything sent to the browser can be read by users. The OpenRouteService key has to stay secret, so ORS calls must come from a server. With one API in the middle, validation, size limits and rate limits also live in one place.
 - **Downside:** there's a second app to write, deploy and keep running, and every request takes an extra hop. On Render's free plan, the API can be slow to respond after it has been idle.
 
+## Validate /places input with a plain check, not a validation library
+- **How this was decided:** Claude picked this (2026-12-25).
+- **Chose:** an `if` in the route. `q` must be a single string that isn't blank and is at most 100 characters, otherwise the API returns 400 with `{ error }`. The text is trimmed before it goes to ORS.
+- **Rejected:** a schema library such as Zod. It's useful for bigger inputs, but too much for one field.
+- **Why:** it's the simplest check that works, and it runs before ORS, so junk requests don't use up the free quota. The 100-character limit is our choice: generous for any place name, and it blocks oversized input.
+- **Downside:** hand-written checks get repetitive as inputs grow. We'll decide again for `POST /trips` (task 23), which has a nested body with many stops.
+
 ## OpenRouteService for place search and routing, called through api.heigit.org
 - **How this was decided:** I asked whether we could skip ORS. Claude compared it with free public servers and recommended ORS for the final app, and I agreed (2026-12-25).
 - **Chose:** OpenRouteService for both place search (its Pelias geocoder) and driving routes, with one free key. All ORS calls live in `api/src/ors.ts`, and the key is sent in the `Authorization` header.

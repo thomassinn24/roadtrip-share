@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-25, after task 9.
+Last updated: 2026-12-25, after task 10.
 
 ## The pieces
 
@@ -39,7 +39,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 3. The API answers `{"status":"ok"}` and adds a CORS header allowing only the web app's origin.
 
 **Place search (built on the API, browser side planned)**
-1. The browser calls `GET /places?q=Seattle`.
+1. The browser calls `GET /places?q=Seattle`. The API rejects a missing, blank, repeated (`?q=a&q=b`) or over-100-character `q` with `400`, before ORS is called, so bad input can't use up the quota.
 2. The API sends the search to ORS with the key in the `Authorization` header, asking for up to 5 results.
 3. ORS returns GeoJSON, which stores coordinates as `[lng, lat]`. The API turns that into `[{name, lat, lng}]`, so the browser never has to deal with ORS's format.
 4. If ORS fails, the API returns `502` with a friendly message and logs the real error. 502 means our server is fine, but something it depends on failed.
@@ -67,8 +67,9 @@ Code goes in git, and settings live outside it.
 
 ## Testing
 - **API:** run `npm test` in `api/`. It uses Node's built-in test runner. Tests start the real app on a random free port and send real HTTP requests, so they check exactly what a browser would receive.
-- **Covered now:** `/health` returns ok, the CORS header allows only the web origin, and the API refuses to start without `WEB_ORIGIN`.
-- **Planned:** input validation, routing failures, the save transaction, and size and rate limits.
+- **Covered now:** `/health` returns ok, the CORS header allows only the web origin, `/places` rejects bad `q` values with 400 (missing, empty, spaces only, too long, repeated), and the API refuses to start without `WEB_ORIGIN`.
+- **How the validation tests prove ORS wasn't called:** tests use a fake key, so any request that reached ORS would come back as 502. Getting 400 shows validation stopped it first. Removing the check makes 5 tests fail.
+- **Planned:** routing failures, a faked ORS so tests can cover successful searches without the network, the save transaction, and size and rate limits.
 
 ## Interview deep-dive points
 

@@ -24,12 +24,20 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
+const MAX_PLACE_QUERY_LENGTH = 100;
+
 app.get("/places", async (req, res) => {
-  // Input validation comes in the next task.
-  const text = String(req.query.q);
+  const query = req.query.q;
+
+  // Reject bad input before calling ORS, so it can't use up our quota.
+  // typeof also rejects ?q=a&q=b, which Express turns into an array.
+  if (typeof query !== "string" || query.trim() === "" || query.length > MAX_PLACE_QUERY_LENGTH) {
+    res.status(400).json({ error: `q must be between 1 and ${MAX_PLACE_QUERY_LENGTH} characters.` });
+    return;
+  }
 
   try {
-    res.json(await searchPlaces(orsApiKey, text));
+    res.json(await searchPlaces(orsApiKey, query.trim()));
   } catch (error) {
     console.error(error);
     // 502 means our server is fine, but the service it depends on failed.
