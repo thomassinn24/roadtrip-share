@@ -4,9 +4,11 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-24, after task 5.
+Last updated: 2026-12-25, after task 6.
 
 ## The pieces
+
+Live API: https://roadtrip-share.onrender.com/health
 
 ```
  Browser                        Our server                  Outside services

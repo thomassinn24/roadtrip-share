@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–5 done; next is task 6 (deploy the API to Render, needs your account).**
+Status: **plan approved 2026-12-23. Tasks 1–6 done; next is task 7 (deploy the web app to Vercel, needs your account).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -26,7 +26,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 3. Turn on TypeScript `strict` mode in the web app, before the map code exists.
 - [x] 4. Make missing environment variables fail loudly in production instead of falling back to localhost.
 - [x] 5. Pick a test runner and write the first API test (`GET /health`).
-- [ ] 6. Deploy the API to Render and check `/health` on the live URL.
+- [x] 6. Deploy the API to Render and check `/health` on the live URL.
 - [ ] 7. Deploy the web app to Vercel, point it at the live API, and set `WEB_ORIGIN` on Render.
 - [ ] 8. Write a short README: what the app is, the live links, and how to run it locally.
 
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 6: deploy the API to Render. Needs you to sign in to Render and connect the GitHub repo.
+Task 7: deploy the web app to Vercel, then set `WEB_ORIGIN` on Render to the Vercel address.
