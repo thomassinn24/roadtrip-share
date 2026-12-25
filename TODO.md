@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–8 done; both apps are live. Next is task 9 (OpenRouteService key and place search).**
+Status: **plan approved 2026-12-23. Tasks 1–9 done; both apps are live. Next is task 10 (validate the `/places` query).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -31,7 +31,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 8. Write a short README: what the app is, the live links, and how to run it locally.
 
 ### Place search
-- [ ] 9. Get an OpenRouteService key, and add `GET /places?q=` to the API, which calls ORS place search. Check it by hand.
+- [x] 9. Get an OpenRouteService key, and add `GET /places?q=` to the API, which calls ORS place search. Check it by hand.
 - [ ] 10. Validate the `q` query on `/places`, with a test that rejects an empty query.
 - [ ] 11. Web: a search box that calls `/places` and lists the results.
 - [ ] 12. Web: pick a start, an end and stops from the results into a list kept in React state.
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 9: get an OpenRouteService key (needs your sign-up), then add `GET /places?q=` to the API.
+Task 10: validate the `q` query on `/places`, with a test that rejects an empty query. Before pushing: add `ORS_API_KEY` on Render.

@@ -6,8 +6,9 @@ import { promisify } from "node:util";
 
 const WEB_ORIGIN = "http://localhost:5173";
 
-// app.ts checks WEB_ORIGIN as soon as it's imported, so set it first and import afterwards.
+// app.ts checks its settings as soon as it's imported, so set them first and import afterwards.
 process.env.WEB_ORIGIN = WEB_ORIGIN;
+process.env.ORS_API_KEY = "test-key";
 const { app } = await import("./app.js");
 
 let server: ReturnType<typeof app.listen>;

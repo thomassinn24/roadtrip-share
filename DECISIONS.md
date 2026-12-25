@@ -7,6 +7,14 @@
 - **Why:** anything sent to the browser can be read by users. The OpenRouteService key has to stay secret, so ORS calls must come from a server. With one API in the middle, validation, size limits and rate limits also live in one place.
 - **Downside:** there's a second app to write, deploy and keep running, and every request takes an extra hop. On Render's free plan, the API can be slow to respond after it has been idle.
 
+## OpenRouteService for place search and routing, called through api.heigit.org
+- **How this was decided:** I asked whether we could skip ORS. Claude compared it with free public servers and recommended ORS for the final app, and I agreed (2026-12-25).
+- **Chose:** OpenRouteService for both place search (its Pelias geocoder) and driving routes, with one free key. All ORS calls live in `api/src/ors.ts`, and the key is sent in the `Authorization` header.
+- **Rejected:** Photon (place search) plus the OSRM demo server (routing). Both work with no key, but they're public servers run as a courtesy, with fair-use limits and no guarantees, so they don't fit a deployed app. Starting with them would have meant redoing the work when moving to ORS.
+- **Why:** one provider with a personal key and quota, meant for apps like this, covering both jobs. Sending the key in a header rather than the URL keeps it out of logs.
+- **Downside:** a secret to manage (in `api/.env` and on Render) and a limited free quota, which the rate limiting in task 29 protects. We also depend on ORS staying available. It already moved once: `api.openrouteservice.org` has returned 410 Gone since 2026-11-24, and the service now lives at `api.heigit.org` (`/pelias/v1/search` for search, `/openrouteservice/v2/directions` for routes). Keeping every ORS call in one file made that a one-line change.
+- **Checked:** real searches through our API return correct results, for example "Springfield" gives 5 cities with names and coordinates.
+
 ## Host the API on Render, not AWS
 - **How this was decided:** I asked about AWS, Claude compared the options, and I chose to stay with Render (2026-12-25).
 - **Chose:** a Render web service on the free plan, built from the `api/` folder of the GitHub repo.

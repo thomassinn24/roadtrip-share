@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-25, after task 7.
+Last updated: 2026-12-25, after task 9.
 
 ## The pieces
 
@@ -26,8 +26,8 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 | Piece | Job | Status |
 |---|---|---|
 | `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: page that calls `/health` |
-| `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, CORS, `.env` loading, required settings checked at startup |
-| OpenRouteService | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. | Planned (tasks 9–18) |
+| `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
+| OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search. Planned: routing (tasks 15–18) |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Planned (tasks 13–14) |
 
@@ -38,8 +38,14 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 2. `App.tsx` calls `GET {VITE_API_URL}/health`.
 3. The API answers `{"status":"ok"}` and adds a CORS header allowing only the web app's origin.
 
+**Place search (built on the API, browser side planned)**
+1. The browser calls `GET /places?q=Seattle`.
+2. The API sends the search to ORS with the key in the `Authorization` header, asking for up to 5 results.
+3. ORS returns GeoJSON, which stores coordinates as `[lng, lat]`. The API turns that into `[{name, lat, lng}]`, so the browser never has to deal with ORS's format.
+4. If ORS fails, the API returns `502` with a friendly message and logs the real error. 502 means our server is fine, but something it depends on failed.
+
 **Build and save a trip (planned)**
-1. The user types a place. The browser calls `GET /places?q=...`, and the API adds the ORS key and forwards the search.
+1. The user types a place and picks a result from `/places`.
 2. The user picks a start, an end and stops. These live in React state until the trip is saved.
 3. The browser sends the stop coordinates to `POST /route`. The API asks ORS for directions and returns the line, distance and duration. The map draws the line.
 4. Save sends `POST /trips`. The API validates the input and writes the Trip, its Stops and its Legs in **one database transaction**, then returns a random trip ID.
@@ -79,6 +85,7 @@ With no login, a trip's link is the only thing standing between it and everyone 
 A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway, a trip with missing stops would be saved. A transaction means either everything is written or nothing is.
 
 **Failure modes to know**
+- **The provider moves or changes its API:** this already happened. ORS switched off `api.openrouteservice.org` on 2026-11-24 (it now returns 410 Gone) and moved to `api.heigit.org`. Because every ORS call lives in `ors.ts`, the fix was changing one base URL and one path.
 - **ORS is down or slow:** routing fails. The MVP shows a clear error. A straight-line fallback with retry is in the backlog.
 - **The browser caches `/health`:** the page could say "ok" while the API is down. We saw this happen locally (fix in the backlog).
 - **A setting is missing:** the API refuses to start and the web build fails, each with a message naming the missing setting. That's deliberate: the failure shows up in the Render or Vercel deploy log instead of as a broken site.

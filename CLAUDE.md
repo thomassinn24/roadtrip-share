@@ -9,7 +9,7 @@ Users publish road trips with stops, notes, photos and a driving route on a map.
 - web/: React, TypeScript, Vite, MapLibre GL JS with OpenFreeMap tiles
 - api/: Node, Express, TypeScript, Prisma
 - Supabase for Postgres, auth and photo storage
-- OpenRouteService for routing and place search, called only from the API so the key stays private
+- OpenRouteService for routing and place search, called only from the API so the key stays private. Its API lives at api.heigit.org (the old api.openrouteservice.org has been shut down).
 - Deploy web to Vercel and api to Render
 
 ## MVP (current focus)
