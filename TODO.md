@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–7 done; both apps are live. Next is task 8 (README).**
+Status: **plan approved 2026-12-23. Tasks 1–8 done; both apps are live. Next is task 9 (OpenRouteService key and place search).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -28,7 +28,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 5. Pick a test runner and write the first API test (`GET /health`).
 - [x] 6. Deploy the API to Render and check `/health` on the live URL.
 - [x] 7. Deploy the web app to Vercel, point it at the live API, and set `WEB_ORIGIN` on Render.
-- [ ] 8. Write a short README: what the app is, the live links, and how to run it locally.
+- [x] 8. Write a short README: what the app is, the live links, and how to run it locally.
 
 ### Place search
 - [ ] 9. Get an OpenRouteService key, and add `GET /places?q=` to the API, which calls ORS place search. Check it by hand.
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 8: write a short README with the live links and how to run locally.
+Task 9: get an OpenRouteService key (needs your sign-up), then add `GET /places?q=` to the API.
