@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import type { AddressInfo } from "node:net";
-import { after, before, test } from "node:test";
+import { after, before, test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 const WEB_ORIGIN = "http://localhost:5173";
@@ -52,6 +52,125 @@ for (const [description, search] of [
 
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: "q must be between 1 and 100 characters." });
+  });
+}
+
+// --- POST /route ---
+
+const realFetch = globalThis.fetch;
+
+// Swaps ORS for a fake during one test, so tests don't need the network or a real key.
+// Requests to our own app still go through the real fetch. Returns the calls ORS received.
+function fakeOrs(t: TestContext, reply: () => Response | Promise<Response>) {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  t.mock.method(globalThis, "fetch", (input: string | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (!url.startsWith("https://api.heigit.org/")) return realFetch(input, init);
+    calls.push({ url, init });
+    return reply();
+  });
+  return calls;
+}
+
+function postRoute(body?: unknown) {
+  return fetch(`${baseUrl}/route`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+const SEATTLE = { lat: 47.67, lng: -122.33 };
+const PORTLAND = { lat: 45.52, lng: -122.68 };
+
+// The parts of a real ORS directions response that we read, with made-up numbers.
+const ORS_ROUTE = {
+  features: [
+    {
+      geometry: { type: "LineString", coordinates: [[-122.33, 47.67], [-122.5, 46.5], [-122.68, 45.52]] },
+      properties: {
+        summary: { distance: 280000, duration: 10800 },
+        segments: [{ distance: 280000, duration: 10800, steps: [] }],
+      },
+    },
+  ],
+};
+
+test("POST /route returns the route from ORS", async (t) => {
+  const calls = fakeOrs(t, () => Response.json(ORS_ROUTE));
+
+  // name is an extra field: the API should drop it instead of passing it to ORS.
+  const response = await postRoute({ points: [{ ...SEATTLE, name: "Seattle" }, PORTLAND] });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    geometry: ORS_ROUTE.features[0].geometry,
+    distance: 280000,
+    duration: 10800,
+    legs: [{ distance: 280000, duration: 10800 }],
+  });
+
+  // ORS was called once, with the key, and with [lng, lat] pairs (GeoJSON order).
+  assert.equal(calls.length, 1);
+  assert.equal(new Headers(calls[0].init?.headers).get("Authorization"), "test-key");
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
+    coordinates: [
+      [SEATTLE.lng, SEATTLE.lat],
+      [PORTLAND.lng, PORTLAND.lat],
+    ],
+  });
+});
+
+test("POST /route answers 422 when no road connects the places", async (t) => {
+  // This is how ORS answers Seattle to Honolulu.
+  fakeOrs(t, () => Response.json({ error: { code: 2009, message: "Route could not be found" } }, { status: 404 }));
+
+  const response = await postRoute({ points: [SEATTLE, { lat: 21.3, lng: -157.85 }] });
+
+  assert.equal(response.status, 422);
+  assert.deepEqual(await response.json(), { error: "No driving route connects these places." });
+});
+
+for (const [description, reply] of [
+  ["returns an error", () => Response.json({ error: "Internal error" }, { status: 500 })],
+  ["rejects the key", () => Response.json({ error: "Access disallowed" }, { status: 403 })],
+  [
+    "can't be reached",
+    () => {
+      throw new TypeError("fetch failed");
+    },
+  ],
+] as const) {
+  test(`POST /route answers 502 when ORS ${description}`, async (t) => {
+    fakeOrs(t, reply);
+    t.mock.method(console, "error", () => {}); // The handler logs the real error; keep test output clean.
+
+    const response = await postRoute({ points: [SEATTLE, PORTLAND] });
+
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "Routing is unavailable right now." });
+  });
+}
+
+for (const [description, body] of [
+  ["there is no body", undefined],
+  ["points is not a list", { points: "Seattle" }],
+  ["there is only one point", { points: [SEATTLE] }],
+  ["there are more than 25 points", { points: Array(26).fill(SEATTLE) }],
+  ["a point is null", { points: [SEATTLE, null] }],
+  ["a lng is missing", { points: [SEATTLE, { lat: 45.52 }] }],
+  ["a lat is a string", { points: [SEATTLE, { lat: "45.52", lng: -122.68 }] }],
+  ["a lat is above 90", { points: [SEATTLE, { lat: 91, lng: -122.68 }] }],
+  ["a lng is below -180", { points: [SEATTLE, { lat: 45.52, lng: -181 }] }],
+]) {
+  test(`POST /route answers 400 when ${description}`, async (t) => {
+    const calls = fakeOrs(t, () => Response.json(ORS_ROUTE));
+
+    const response = await postRoute(body);
+
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /^points must be 2 to 25 places/);
+    assert.equal(calls.length, 0, "bad input must never reach ORS");
   });
 }
 

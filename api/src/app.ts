@@ -48,16 +48,40 @@ app.get("/places", async (req, res) => {
   }
 });
 
+// ORS's free plan allows up to 50 points per route. 25 is plenty for a road trip and
+// keeps one request from using a big share of our quota.
+const MAX_ROUTE_POINTS = 25;
+
+function isValidPoint(value: unknown): value is Point {
+  if (typeof value !== "object" || value === null) return false;
+  const { lat, lng } = value as Record<string, unknown>;
+  // typeof rules out strings like "47.6", which ORS might quietly accept or misread.
+  return (
+    typeof lat === "number" && lat >= -90 && lat <= 90 &&
+    typeof lng === "number" && lng >= -180 && lng <= 180
+  );
+}
+
 app.post("/route", async (req, res) => {
-  // Only a basic shape check for now. Task 16 checks each coordinate and adds tests.
+  // req.body is undefined when the request has no JSON body.
   const points: unknown = req.body?.points;
-  if (!Array.isArray(points) || points.length < 2) {
-    res.status(400).json({ error: "points must be a list of at least 2 places." });
+
+  // Reject bad input before calling ORS, so it can't use up our quota.
+  if (
+    !Array.isArray(points) ||
+    points.length < 2 ||
+    points.length > MAX_ROUTE_POINTS ||
+    !points.every(isValidPoint)
+  ) {
+    res.status(400).json({
+      error: `points must be 2 to ${MAX_ROUTE_POINTS} places, each with a lat from -90 to 90 and a lng from -180 to 180.`,
+    });
     return;
   }
 
   try {
-    res.json(await getDrivingRoute(orsApiKey, points as Point[]));
+    // Pass on only lat and lng, so extra fields in the request never reach ORS.
+    res.json(await getDrivingRoute(orsApiKey, points.map(({ lat, lng }) => ({ lat, lng }))));
   } catch (error) {
     if (error instanceof NoRouteError) {
       // 422: the request was well formed, but these places can't be driven between.

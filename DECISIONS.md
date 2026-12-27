@@ -29,6 +29,13 @@
 - **Why:** Render takes minutes to set up, includes HTTPS (required because the Vercel site uses HTTPS), and its free plan has no end date. That keeps the two weeks for the actual trip features.
 - **Downside:** the free plan sleeps after about 15 minutes without traffic, so the first request after that can take up to a minute. There's also no AWS experience to point to on my resume.
 
+## Fake ORS in tests by mocking fetch, with no library
+- **How this was decided:** Claude picked this (2026-12-27, task 16).
+- **Chose:** `mock.method(globalThis, "fetch", ...)` from Node's built-in test runner. It answers calls to `api.heigit.org` with a canned response and passes every other call through.
+- **Rejected:** a mocking library like `nock` or `msw` (a new dependency), and passing a fake ORS client into the app (more code just to make testing possible).
+- **Why:** no new dependency and no change to the app's code, while tests can still check what ORS was sent, and that bad input never reached it.
+- **Downside:** it only works because `ors.ts` uses the global `fetch`. The canned responses are copied by hand from real ORS responses, so if ORS changes its format, the tests keep passing while the live app breaks. The manual checks against real ORS cover that gap for now.
+
 ## Node's built-in test runner, calling the real app over HTTP
 - **How this was decided:** Claude picked this (2026-12-24).
 - **Chose:** `node:test` with `node:assert`, run through `tsx --test` (`npm test` in api/). Each test file starts the real Express app on port 0 (the OS picks a free port) and calls it with the built-in `fetch`.
@@ -56,7 +63,7 @@
 - **Chose:** `ors.ts` throws a `NoRouteError` for that 404, and the route answers 422 with "No driving route connects these places." Any other ORS failure answers 502 with "Routing is unavailable right now." The real error is logged on the server only.
 - **Rejected:** one 502 for every failure. The user couldn't tell "pick different places" apart from "try again later".
 - **Why:** the user needs to know whether to change their trip or wait.
-- **Downside:** this relies on ORS keeping its 404 meaning. If ORS starts returning 404 for something else, we'd show the wrong message. A test with a faked ORS (task 16) will pin down what we expect.
+- **Downside:** this relies on ORS keeping its 404 meaning. If ORS starts returning 404 for something else, we'd show the wrong message. A test with a faked ORS (added in task 16) pins down what we expect.
 - **Also chose:** to return the route as GeoJSON with distance and duration for each leg, not just the totals, since MapLibre draws GeoJSON directly and the data model stores one Leg row per pair of places. A long route is large (about 7,700 points for Seattle to San Francisco). If that becomes a problem, ORS can return a compressed encoded line instead.
 
 ## MapLibre GL JS with OpenFreeMap tiles for the map

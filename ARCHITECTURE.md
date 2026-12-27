@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-27, after task 15.
+Last updated: 2026-12-27, after task 16.
 
 ## The pieces
 
@@ -27,7 +27,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 |---|---|---|
 | `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
-| OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route`. Planned: input checks and tests (task 16), drawing the route (tasks 17–18) |
+| OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Planned: drawing the route (tasks 17–18) |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place (`TripMap.tsx`). Planned: route line (task 17) |
 
@@ -75,7 +75,10 @@ Code goes in git, and settings live outside it.
 - **Covered now:** `/health` returns ok, the CORS header allows only the web origin, `/places` rejects bad `q` values with 400 (missing, empty, spaces only, too long, repeated), and the API refuses to start without `WEB_ORIGIN`.
 - **How the validation tests prove ORS wasn't called:** tests use a fake key, so any request that reached ORS would come back as 502. Getting 400 shows validation stopped it first. Removing the check makes 5 tests fail.
 - **Web app:** no automated tests yet. Task 11 was checked by hand in a browser: results for "Springfield", "No places found" for nonsense, and "Search failed" with the API stopped. Adding Vitest and React Testing Library is a separate decision (a new dependency).
-- **Planned:** routing failures, a faked ORS so tests can cover successful searches without the network, the save transaction, and size and rate limits.
+- **`POST /route` (22 tests in total now):** a successful route, 422 when no road connects the places, 502 when ORS errors, rejects the key or can't be reached, and 400 for 9 kinds of bad input (no body, not a list, 1 point, over 25 points, a null point, a missing lng, a lat sent as text, and lat or lng out of range).
+- **How ORS is faked:** `fakeOrs()` in `app.test.ts` uses `mock.method` from Node's test runner to replace `fetch` for one test. Calls to `api.heigit.org` get a canned answer and are recorded, and every other call (the test calling our own app) goes through the real `fetch`. The mock is undone automatically when the test ends. That lets tests check what we *send* ORS (the key, and `[lng, lat]` order) and assert that bad input never reached ORS at all. No library or network needed.
+- **Checked that the tests catch bugs:** skipping the coordinate check made 5 tests fail. Sending `[lat, lng]` instead of `[lng, lat]` made 1 fail. Treating "no route" as an outage made 1 fail.
+- **Planned:** a faked ORS for `/places` success, the save transaction, and size and rate limits.
 
 ## Interview deep-dive points
 
@@ -93,6 +96,9 @@ A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway,
 
 **How React and MapLibre work together**
 React describes the page as a function of state. MapLibre is an outside object that you change by calling methods on it. `TripMap.tsx` connects the two: one `useEffect` creates the map once and removes it on unmount, and a second effect, which runs when the start, stops or end change, removes the old markers and adds new ones. Redrawing every marker is simpler than working out which ones changed, and a trip only has a handful of places. Popups use `setText`, not `setHTML`, because place names come from an outside service and must never be treated as HTML (that would allow cross-site scripting).
+
+**Why validate when ORS would reject bad input anyway?**
+Every request that reaches ORS uses our quota, even a failed one. Checking first means bad input costs nothing, gives the user a clear 400 instead of a confusing 502, and only `lat` and `lng` are passed on, so nothing unexpected in a request body reaches ORS. The 25-point limit is below ORS's own 50, so one request can't use a big share of the quota.
 
 **Failure modes to know**
 - **The provider moves or changes its API:** this already happened. ORS switched off `api.openrouteservice.org` on 2026-11-24 (it now returns 410 Gone) and moved to `api.heigit.org`. Because every ORS call lives in `ors.ts`, the fix was changing one base URL and one path.
