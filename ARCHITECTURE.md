@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-26, after task 12.
+Last updated: 2026-12-26, after task 13.
 
 ## The pieces
 
@@ -25,11 +25,11 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 
 | Piece | Job | Status |
 |---|---|---|
-| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), with all API calls in `api.ts` |
+| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search. Planned: routing (tasks 15–18) |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
-| MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Planned (tasks 13–14) |
+| MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: empty map (`TripMap.tsx`). Planned: markers (task 14), route line (task 17) |
 
 ## Main request flows
 
@@ -90,9 +90,12 @@ A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway,
 - **The provider moves or changes its API:** this already happened. ORS switched off `api.openrouteservice.org` on 2026-11-24 (it now returns 410 Gone) and moved to `api.heigit.org`. Because every ORS call lives in `ors.ts`, the fix was changing one base URL and one path.
 - **ORS is down or slow:** routing fails. The MVP shows a clear error. A straight-line fallback with retry is in the backlog.
 - **The browser caches `/health`:** the page could say "ok" while the API is down. We saw this happen locally (fix in the backlog).
+- **A library's helper file is left out of the build:** MapLibre loads a separate worker file whose address it works out at runtime, so Vite didn't include it. The map drew only a faint background. The lesson: check the production build, not just the dev server. The fix is in DECISIONS.md.
+- **OpenFreeMap is down:** the map is blank, but search and the trip list still work, since they don't depend on it.
 - **A setting is missing:** the API refuses to start and the web build fails, each with a message naming the missing setting. That's deliberate: the failure shows up in the Render or Vercel deploy log instead of as a broken site.
 
 **What would change at scale**
+- Split MapLibre into its own bundle that loads after the page appears (it's most of the 1.2 MB bundle), or host our own map tiles instead of relying on OpenFreeMap's free servers.
 - Cache popular ORS results, since place search and routes for the same inputs rarely change.
 - Move rate limiting from the API's memory to a shared store such as Redis, once there's more than one API server.
 - Store route geometry more compactly, or in PostGIS if we ever need queries like "trips near me".

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Place } from "./api";
 import PlaceSearch, { type PlaceRole } from "./PlaceSearch";
+import TripMap from "./TripMap";
 import TripPlan from "./TripPlan";
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
   return (
     <main>
       <h1>Road Trip Share</h1>
+      <TripMap />
       <PlaceSearch onPick={handlePick} />
       <TripPlan start={start} stops={stops} end={end} />
     </main>

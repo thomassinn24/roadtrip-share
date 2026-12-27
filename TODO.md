@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–12 done; both apps are live. Next is task 13 (MapLibre map).**
+Status: **plan approved 2026-12-23. Tasks 1–13 done; both apps are live. Next is task 14 (markers).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -37,7 +37,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 12. Web: pick a start, an end and stops from the results into a list kept in React state.
 
 ### Map
-- [ ] 13. Web: add MapLibre (ask first) and show an empty map with OpenFreeMap tiles.
+- [x] 13. Web: add MapLibre (ask first) and show an empty map with OpenFreeMap tiles.
 - [ ] 14. Web: show the chosen places as markers on the map.
 
 ### Route
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 13: ask about adding MapLibre, then show an empty map with OpenFreeMap tiles.
+Task 14: show a marker on the map for the start, each stop and the end.

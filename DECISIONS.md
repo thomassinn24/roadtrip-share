@@ -51,6 +51,14 @@
 - **Why:** it's one line with no new dependency.
 - **Downside:** the API won't start locally without an `api/.env` file, so anyone who clones the repo has to copy `.env.example` first. The README (task 8) has to say this. It also needs Node 20.6 or newer, which our `"node": ">=22"` setting already requires.
 
+## MapLibre GL JS with OpenFreeMap tiles for the map
+- **How this was decided:** the project brief named MapLibre and OpenFreeMap. Claude recommended keeping them, and I approved adding the dependency (2026-12-26, task 13).
+- **Chose:** `maplibre-gl` in web/, drawing OpenFreeMap's free hosted "liberty" style. One component, `TripMap.tsx`, creates the map in a `useEffect` and removes it on unmount.
+- **Rejected:** Leaflet (smaller, but built for image tiles, and OpenFreeMap serves vector tiles), and Google Maps or Mapbox (both need an account and an API key, and charge past a free quota).
+- **Why:** free, no key, no account, and vector tiles stay sharp at every zoom level. No key also means nothing secret ends up in the browser bundle.
+- **Downside:** MapLibre is large. The web bundle went from about 220 kB to 1.2 MB (330 kB gzipped), plus a 500 kB worker file, and Vite now warns about the bundle size. It also needs WebGL, so very old devices can't show the map. We rely on OpenFreeMap's free public servers, which come with no uptime guarantee.
+- **Problem found:** MapLibre works out its worker file's address at runtime, so Vite didn't copy that file into the build. The map showed only a faint background, with "Worker failed to load" in the console. This happened in both the dev server and the production build. The fix imports the worker with Vite's `?url` suffix and passes the address to MapLibre's `setWorkerUrl`. Checked in both the dev server and a production build.
+
 ## Separate app.ts and index.ts in the API
 - **Chose:** `app.ts` defines the routes and `index.ts` starts the server.
 - **Rejected:** one file that does both.

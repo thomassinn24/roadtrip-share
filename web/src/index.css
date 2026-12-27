@@ -89,3 +89,11 @@ main {
 .trip li {
   padding: 0.25rem 0;
 }
+
+/* MapLibre needs its container to have a height, or the map is 0px tall. */
+.map {
+  height: 24rem;
+  margin-bottom: 1.5rem;
+  border-radius: 8px;
+  overflow: hidden;
+}
