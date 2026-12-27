@@ -15,3 +15,25 @@ export async function searchPlaces(query: string): Promise<Place[]> {
   }
   return response.json();
 }
+
+// Must match what POST /route returns in api/src/ors.ts.
+// geometry is GeoJSON ([lng, lat] pairs), distance is in meters and duration in seconds.
+export type Route = {
+  geometry: { type: "LineString"; coordinates: [number, number][] };
+  distance: number;
+  duration: number;
+  legs: { distance: number; duration: number }[];
+};
+
+export async function getRoute(places: Place[]): Promise<Route> {
+  const response = await fetch(new URL("/route", API_URL), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    // Only coordinates: the API doesn't need names to work out a route.
+    body: JSON.stringify({ points: places.map(({ lat, lng }) => ({ lat, lng })) }),
+  });
+  if (!response.ok) {
+    throw new Error(`Routing failed with status ${response.status}`);
+  }
+  return response.json();
+}
