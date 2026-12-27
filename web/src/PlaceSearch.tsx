@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { searchPlaces, type Place } from "./api";
 
-export default function PlaceSearch() {
+export type PlaceRole = "start" | "stop" | "end";
+
+type Props = { onPick: (place: Place, role: PlaceRole) => void };
+
+export default function PlaceSearch({ onPick }: Props) {
   const [query, setQuery] = useState("");
   // null means "no search yet", which is different from a search that found nothing.
   const [results, setResults] = useState<Place[] | null>(null);
@@ -54,7 +58,14 @@ export default function PlaceSearch() {
       {results && results.length > 0 && (
         <ul className="results">
           {results.map((place) => (
-            <li key={`${place.lat},${place.lng}`}>{place.name}</li>
+            <li key={`${place.lat},${place.lng}`}>
+              <span>{place.name}</span>
+              <span className="pick">
+                <button type="button" onClick={() => onPick(place, "start")}>Start</button>
+                <button type="button" onClick={() => onPick(place, "stop")}>Add stop</button>
+                <button type="button" onClick={() => onPick(place, "end")}>End</button>
+              </span>
+            </li>
           ))}
         </ul>
       )}

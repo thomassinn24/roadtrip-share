@@ -58,3 +58,34 @@ main {
 .error {
   color: #b42318;
 }
+
+.results li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pick {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.25rem;
+}
+
+.pick button {
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  background: white;
+  border: 1px solid #c4c9cf;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.trip ol {
+  padding-left: 1.25rem;
+}
+
+.trip li {
+  padding: 0.25rem 0;
+}

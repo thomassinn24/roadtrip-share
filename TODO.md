@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–11 done; both apps are live. Next is task 12 (pick start, end and stops).**
+Status: **plan approved 2026-12-23. Tasks 1–12 done; both apps are live. Next is task 13 (MapLibre map).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -34,7 +34,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 9. Get an OpenRouteService key, and add `GET /places?q=` to the API, which calls ORS place search. Check it by hand.
 - [x] 10. Validate the `q` query on `/places`, with a test that rejects an empty query.
 - [x] 11. Web: a search box that calls `/places` and lists the results.
-- [ ] 12. Web: pick a start, an end and stops from the results into a list kept in React state.
+- [x] 12. Web: pick a start, an end and stops from the results into a list kept in React state.
 
 ### Map
 - [ ] 13. Web: add MapLibre (ask first) and show an empty map with OpenFreeMap tiles.
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 12: pick a start, an end and stops from the search results into a list kept in React state.
+Task 13: ask about adding MapLibre, then show an empty map with OpenFreeMap tiles.

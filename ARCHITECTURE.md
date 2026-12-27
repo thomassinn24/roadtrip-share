@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-25, after task 11.
+Last updated: 2026-12-26, after task 12.
 
 ## The pieces
 
@@ -25,7 +25,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 
 | Piece | Job | Status |
 |---|---|---|
-| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), with all API calls in `api.ts` |
+| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search. Planned: routing (tasks 15–18) |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
@@ -44,9 +44,9 @@ Render calls `GET /health` to decide whether a deploy is live. The web page stop
 5. If ORS fails, the API returns `502` with a friendly message and logs the real error. 502 means our server is fine, but something it depends on failed.
 6. The page shows one of four states: nothing yet (`results` is `null`), a list of places, "No places found" (an empty list, which is different from `null`), or "Search failed" if the API is unreachable or returns an error.
 
-**Build and save a trip (planned)**
+**Build and save a trip (steps 1–2 built, the rest planned)**
 1. The user types a place and picks a result from `/places`.
-2. The user picks a start, an end and stops. These live in React state until the trip is saved.
+2. Each result has Start, Add stop and End buttons. The trip lives in React state in `App.tsx`, the closest parent of the search box and the trip list, since both need it. Start and end are single values and stops are a list, so a trip can never have two starts. Picking Start or End again replaces it. New stops go at the end of the list, before the trip's end. Nothing is saved yet, so a refresh clears the trip.
 3. The browser sends the stop coordinates to `POST /route`. The API asks ORS for directions and returns the line, distance and duration. The map draws the line.
 4. Save sends `POST /trips`. The API validates the input and writes the Trip, its Stops and its Legs in **one database transaction**, then returns a random trip ID.
 5. Opening `/trips/:id` loads the trip with `GET /trips/:id`.
