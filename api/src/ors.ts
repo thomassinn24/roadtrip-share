@@ -31,3 +31,57 @@ export async function searchPlaces(apiKey: string, text: string): Promise<Place[
     lat: feature.geometry.coordinates[1],
   }));
 }
+
+export type Point = { lat: number; lng: number };
+
+// A GeoJSON LineString: the road path as [longitude, latitude] pairs. MapLibre can draw it as is.
+export type LineString = { type: "LineString"; coordinates: [number, number][] };
+
+// distance is in meters and duration in seconds, as ORS returns them.
+// legs has one entry per pair of consecutive points (start to stop 1, stop 1 to stop 2, ...).
+export type Route = {
+  geometry: LineString;
+  distance: number;
+  duration: number;
+  legs: { distance: number; duration: number }[];
+};
+
+// ORS answered, but there are no roads connecting the points (e.g. Seattle to Honolulu).
+// A separate class lets the route handler tell this apart from ORS being down.
+export class NoRouteError extends Error {}
+
+type DirectionsResponse = {
+  features: {
+    geometry: LineString;
+    properties: {
+      summary: { distance: number; duration: number };
+      segments: { distance: number; duration: number }[];
+    };
+  }[];
+};
+
+export async function getDrivingRoute(apiKey: string, points: Point[]): Promise<Route> {
+  // The /geojson variant returns the path as plain coordinates instead of an encoded string.
+  const url = new URL("/openrouteservice/v2/directions/driving-car/geojson", ORS_BASE_URL);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ coordinates: points.map((point) => [point.lng, point.lat]) }),
+  });
+
+  if (response.status === 404) {
+    throw new NoRouteError("No driving route connects these places.");
+  }
+  if (!response.ok) {
+    throw new Error(`ORS directions failed with status ${response.status}`);
+  }
+
+  const data = (await response.json()) as DirectionsResponse;
+  const [feature] = data.features;
+  return {
+    geometry: feature.geometry,
+    distance: feature.properties.summary.distance,
+    duration: feature.properties.summary.duration,
+    legs: feature.properties.segments.map(({ distance, duration }) => ({ distance, duration })),
+  };
+}

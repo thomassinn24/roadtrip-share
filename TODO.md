@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–14 done; both apps are live. Next is task 15 (`POST /route`).**
+Status: **plan approved 2026-12-23. Tasks 1–15 done; both apps are live. Next is task 16 (validate `/route`, with tests).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -41,7 +41,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 14. Web: show the chosen places as markers on the map.
 
 ### Route
-- [ ] 15. API: `POST /route` takes the stop coordinates, calls ORS directions and returns the route.
+- [x] 15. API: `POST /route` takes the stop coordinates, calls ORS directions and returns the route.
 - [ ] 16. API: validate `/route` input, and add tests for bad input and for ORS failing.
 - [ ] 17. Web: draw the route line on the map.
 - [ ] 18. Web: show distance and duration, or a clear error if routing failed.
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 15: add `POST /route` to the API, which calls ORS directions for the trip's places in order.
+Task 16: check every point sent to `POST /route` (a number, lat between -90 and 90, lng between -180 and 180, a sensible maximum number of points), and add tests for bad input, for no route (422) and for ORS failing (502).

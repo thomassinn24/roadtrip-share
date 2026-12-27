@@ -51,6 +51,14 @@
 - **Why:** it's one line with no new dependency.
 - **Downside:** the API won't start locally without an `api/.env` file, so anyone who clones the repo has to copy `.env.example` first. The README (task 8) has to say this. It also needs Node 20.6 or newer, which our `"node": ">=22"` setting already requires.
 
+## POST /route: separate errors for "no road connects these places" and "routing is down"
+- **How this was decided:** Claude picked this (2026-12-27, task 15) after testing ORS directly. A route with no road path (Seattle to Honolulu) returns 404 "Route could not be found", while a bad key or an outage returns other errors.
+- **Chose:** `ors.ts` throws a `NoRouteError` for that 404, and the route answers 422 with "No driving route connects these places." Any other ORS failure answers 502 with "Routing is unavailable right now." The real error is logged on the server only.
+- **Rejected:** one 502 for every failure. The user couldn't tell "pick different places" apart from "try again later".
+- **Why:** the user needs to know whether to change their trip or wait.
+- **Downside:** this relies on ORS keeping its 404 meaning. If ORS starts returning 404 for something else, we'd show the wrong message. A test with a faked ORS (task 16) will pin down what we expect.
+- **Also chose:** to return the route as GeoJSON with distance and duration for each leg, not just the totals, since MapLibre draws GeoJSON directly and the data model stores one Leg row per pair of places. A long route is large (about 7,700 points for Seattle to San Francisco). If that becomes a problem, ORS can return a compressed encoded line instead.
+
 ## MapLibre GL JS with OpenFreeMap tiles for the map
 - **How this was decided:** the project brief named MapLibre and OpenFreeMap. Claude recommended keeping them, and I approved adding the dependency (2026-12-26, task 13).
 - **Chose:** `maplibre-gl` in web/, drawing OpenFreeMap's free hosted "liberty" style. One component, `TripMap.tsx`, creates the map in a `useEffect` and removes it on unmount.
