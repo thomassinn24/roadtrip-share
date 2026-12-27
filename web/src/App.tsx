@@ -21,7 +21,7 @@ export default function App() {
   return (
     <main>
       <h1>Road Trip Share</h1>
-      <TripMap />
+      <TripMap start={start} stops={stops} end={end} />
       <PlaceSearch onPick={handlePick} />
       <TripPlan start={start} stops={stops} end={end} />
     </main>

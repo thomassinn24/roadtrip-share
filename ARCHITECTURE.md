@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-26, after task 13.
+Last updated: 2026-12-27, after task 14.
 
 ## The pieces
 
@@ -29,7 +29,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search. Planned: routing (tasks 15–18) |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
-| MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: empty map (`TripMap.tsx`). Planned: markers (task 14), route line (task 17) |
+| MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place (`TripMap.tsx`). Planned: route line (task 17) |
 
 ## Main request flows
 
@@ -46,7 +46,7 @@ Render calls `GET /health` to decide whether a deploy is live. The web page stop
 
 **Build and save a trip (steps 1–2 built, the rest planned)**
 1. The user types a place and picks a result from `/places`.
-2. Each result has Start, Add stop and End buttons. The trip lives in React state in `App.tsx`, the closest parent of the search box and the trip list, since both need it. Start and end are single values and stops are a list, so a trip can never have two starts. Picking Start or End again replaces it. New stops go at the end of the list, before the trip's end. Nothing is saved yet, so a refresh clears the trip.
+2. Each result has Start, Add stop and End buttons. The trip lives in React state in `App.tsx`, the closest parent of the search box and the trip list, since both need it. Start and end are single values and stops are a list, so a trip can never have two starts. Picking Start or End again replaces it. New stops go at the end of the list, before the trip's end. The map shows a marker for each place (green start, blue stops, red end, each with a popup naming it) and zooms to fit them all. React doesn't control MapLibre directly: `TripMap.tsx` keeps the map object in a ref and, whenever the trip changes, removes every marker and adds them back. Nothing is saved yet, so a refresh clears the trip.
 3. The browser sends the stop coordinates to `POST /route`. The API asks ORS for directions and returns the line, distance and duration. The map draws the line.
 4. Save sends `POST /trips`. The API validates the input and writes the Trip, its Stops and its Legs in **one database transaction**, then returns a random trip ID.
 5. Opening `/trips/:id` loads the trip with `GET /trips/:id`.
@@ -85,6 +85,9 @@ With no login, a trip's link is the only thing standing between it and everyone 
 
 **Why save a trip in one transaction? (planned)**
 A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway, a trip with missing stops would be saved. A transaction means either everything is written or nothing is.
+
+**How React and MapLibre work together**
+React describes the page as a function of state. MapLibre is an outside object that you change by calling methods on it. `TripMap.tsx` connects the two: one `useEffect` creates the map once and removes it on unmount, and a second effect, which runs when the start, stops or end change, removes the old markers and adds new ones. Redrawing every marker is simpler than working out which ones changed, and a trip only has a handful of places. Popups use `setText`, not `setHTML`, because place names come from an outside service and must never be treated as HTML (that would allow cross-site scripting).
 
 **Failure modes to know**
 - **The provider moves or changes its API:** this already happened. ORS switched off `api.openrouteservice.org` on 2026-11-24 (it now returns 410 Gone) and moved to `api.heigit.org`. Because every ORS call lives in `ors.ts`, the fix was changing one base URL and one path.
