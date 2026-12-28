@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–22 done; both apps are live. Next is task 23 (validate `POST /trips`).**
+Status: **plan approved 2026-12-23. Tasks 1–23 done; both apps are live. Next is task 24 (save the trip in one transaction).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -51,8 +51,8 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 20. Add Prisma and write the Trip model with a random, unguessable ID. Run the first migration.
 - [x] 21. Write the Stop and Leg models and run the migration.
 - [x] 22. Turn on RLS for every table and check that it's on. (Turned on automatically by the Supabase project. Checked on all four tables after task 21.)
-- [ ] 23. API: validate `POST /trips` input, with tests for bad input.
-- [ ] 24. API: save the trip, stops and route in one transaction, with a test for a valid save. (Each Leg needs its own path: cut the route's geometry using ORS's `way_points`, which `/route` will need to return.)
+- [x] 23. API: validate `POST /trips` input, with tests for bad input.
+- [ ] 24. API: save the trip, stops and route in one transaction, with a test for a valid save. (The API asks ORS for the route again, then cuts its geometry into one path per leg using ORS's `way_points`. If ORS fails, return its error and save nothing. The straight-line fallback is in the backlog.)
 - [ ] 25. API: `GET /trips/:id`, with a test for an unknown ID.
 - [ ] 26. Web: a Save button that saves the trip and shows its link.
 - [ ] 27. Web: a page that opens a saved trip from its link.
@@ -79,4 +79,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 23: define and validate the `POST /trips` request body (title, the places in order, and the route), with tests for bad input. Ask about the title first: it's a product decision.
+Task 24: in `POST /trips`, get the route from ORS, split it into legs with `way_points`, and save the Trip, Stops and Legs in one Prisma transaction, returning the trip ID. Add a test for a valid save and for ORS failing (nothing saved).

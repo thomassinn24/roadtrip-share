@@ -192,6 +192,61 @@ for (const [description, body] of [
   });
 }
 
+// --- POST /trips ---
+
+function postTrip(body?: unknown) {
+  return fetch(`${baseUrl}/trips`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+const VALID_TRIP = {
+  title: "Seattle to Portland",
+  places: [
+    { name: "Seattle, WA, USA", ...SEATTLE },
+    { name: "Portland, OR, USA", ...PORTLAND },
+  ],
+};
+
+test("POST /trips accepts a valid trip (saving comes in task 24)", async () => {
+  const response = await postTrip(VALID_TRIP);
+
+  // 501 rather than 400 shows the input passed validation.
+  assert.equal(response.status, 501);
+});
+
+const TITLE_ERROR = "title must be between 1 and 100 characters.";
+const PLACES_ERROR = "places must be a list of 2 to 25 places.";
+const PLACE_ERROR = "Each place needs a name of 1 to 200 characters, a lat from -90 to 90 and a lng from -180 to 180.";
+const [first, second] = VALID_TRIP.places;
+
+for (const [description, body, error] of [
+  ["there is no body", undefined, TITLE_ERROR],
+  ["the title is missing", { places: VALID_TRIP.places }, TITLE_ERROR],
+  ["the title is not text", { ...VALID_TRIP, title: 42 }, TITLE_ERROR],
+  ["the title is only spaces", { ...VALID_TRIP, title: "   " }, TITLE_ERROR],
+  ["the title is over 100 characters", { ...VALID_TRIP, title: "a".repeat(101) }, TITLE_ERROR],
+  ["places is missing", { title: "Trip" }, PLACES_ERROR],
+  ["places is not a list", { title: "Trip", places: "Seattle" }, PLACES_ERROR],
+  ["there is only one place", { title: "Trip", places: [first] }, PLACES_ERROR],
+  ["there are more than 25 places", { title: "Trip", places: Array(26).fill(first) }, PLACES_ERROR],
+  ["a place is null", { title: "Trip", places: [first, null] }, PLACE_ERROR],
+  ["a place has no name", { title: "Trip", places: [first, { ...PORTLAND }] }, PLACE_ERROR],
+  ["a place name is empty", { title: "Trip", places: [first, { ...second, name: " " }] }, PLACE_ERROR],
+  ["a place name is over 200 characters", { title: "Trip", places: [first, { ...second, name: "a".repeat(201) }] }, PLACE_ERROR],
+  ["a lat is out of range", { title: "Trip", places: [first, { ...second, lat: 91 }] }, PLACE_ERROR],
+  ["a lng is text", { title: "Trip", places: [first, { ...second, lng: "-122.68" }] }, PLACE_ERROR],
+] as const) {
+  test(`POST /trips answers 400 when ${description}`, async () => {
+    const response = await postTrip(body);
+
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error });
+  });
+}
+
 test("the API refuses to start without WEB_ORIGIN", async () => {
   const env = { ...process.env };
   delete env.WEB_ORIGIN;

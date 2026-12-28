@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-27, after tasks 21–22.
+Last updated: 2026-12-27, after task 23.
 
 ## The pieces
 
@@ -55,7 +55,7 @@ Render calls `GET /health` to decide whether a deploy is live. The web page stop
    The API returns 422 if ORS won't route these places, either because no road connects them (Seattle to Honolulu) or because the trip is over the free plan's 6,000 km limit (Seattle to Uruguay). It returns 502 if ORS fails or rejects the key. 
 
    On the web side, `App.tsx` asks for a route in a `useEffect` whenever the trip changes and has both a start and an end. Each request is tagged with an `isCurrent` flag that the effect's cleanup turns off. If the user changes the trip before an answer arrives, the out-of-date answer is ignored instead of overwriting the newer route. Below the trip list, `RouteSummary.tsx` shows one of three things: "Finding the driving route…", the total distance and time ("1,319 km · 14 h 13 min of driving"), or an error. Errors from our API (`ApiError` in `api.ts`) show the API's own message. Network failures show "Couldn't reach the server…" instead of the browser's raw "Failed to fetch". "Loading" isn't separate state: it's worked out from the other state (a start and an end, but no route and no error yet), so it can't get out of sync. The old route and error are cleared in the click handler, so the map never shows a line for a trip that no longer matches. `TripMap.tsx` creates one GeoJSON source and one line layer when the map's style finishes loading, and after that only swaps the source's data.
-4. Save sends `POST /trips`. The API validates the input and writes the Trip, its Stops and its Legs in **one database transaction**, then returns a random trip ID.
+4. Save sends `POST /trips` with `{ title, places: [{ name, lat, lng }, ...] }`. The title box starts as "<start> to <end>" and can be edited. **Validation is built (task 23):** the title must be 1–100 characters, there must be 2–25 places, and each needs a name of 1–200 characters and valid coordinates. Only those fields are kept, trimmed. **Planned (task 24):** the API asks ORS for the route again, cuts it into legs, and writes the Trip, its Stops and its Legs in **one database transaction**, then returns the random trip ID. Until then, valid input gets a 501 "not built yet".
 5. Opening `/trips/:id` loads the trip with `GET /trips/:id`.
 
 ## Data model (built; MVP subset)
@@ -85,7 +85,8 @@ Code goes in git, and settings live outside it.
 - **Covered now:** `/health` returns ok, the CORS header allows only the web origin, `/places` rejects bad `q` values with 400 (missing, empty, spaces only, too long, repeated), and the API refuses to start without `WEB_ORIGIN`.
 - **How the validation tests prove ORS wasn't called:** tests use a fake key, so any request that reached ORS would come back as 502. Getting 400 shows validation stopped it first. Removing the check makes 5 tests fail.
 - **Web app:** no automated tests yet. Task 11 was checked by hand in a browser: results for "Springfield", "No places found" for nonsense, and "Search failed" with the API stopped. Adding Vitest and React Testing Library is a separate decision (a new dependency).
-- **`POST /route` (22 tests in total now):** a successful route, 422 when no road connects the places, 502 when ORS errors, rejects the key or can't be reached, and 400 for 9 kinds of bad input (no body, not a list, 1 point, over 25 points, a null point, a missing lng, a lat sent as text, and lat or lng out of range).
+- **`POST /trips` (40 tests in total now):** 15 kinds of bad input get 400 with a message naming the problem (title missing, not text, only spaces or too long; places missing, not a list, too few or too many; a place that's null, has no name, an empty or too-long name, or bad coordinates). Skipping the name check made 3 tests fail, and allowing a spaces-only title made 2 fail.
+- **`POST /route`:** a successful route, 422 when no road connects the places, 502 when ORS errors, rejects the key or can't be reached, and 400 for 9 kinds of bad input (no body, not a list, 1 point, over 25 points, a null point, a missing lng, a lat sent as text, and lat or lng out of range).
 - **How ORS is faked:** `fakeOrs()` in `app.test.ts` uses `mock.method` from Node's test runner to replace `fetch` for one test. Calls to `api.heigit.org` get a canned answer and are recorded, and every other call (the test calling our own app) goes through the real `fetch`. The mock is undone automatically when the test ends. That lets tests check what we *send* ORS (the key, and `[lng, lat]` order) and assert that bad input never reached ORS at all. No library or network needed.
 - **Checked that the tests catch bugs:** skipping the coordinate check made 5 tests fail. Sending `[lat, lng]` instead of `[lng, lat]` made 1 fail. Treating "no route" as an outage made 1 fail.
 - **Planned:** a faked ORS for `/places` success, the save transaction, and size and rate limits.
@@ -106,6 +107,9 @@ With no login, a trip's link is the only thing standing between it and everyone 
 
 **Why store legs instead of recalculating routes?**
 A Leg stores the road path, distance and time between two stops. Opening a trip, or later copying it with Recreate, reads these rows instead of calling OpenRouteService again. That's faster, uses none of the routing quota, and the trip still shows its route even if ORS is down or its roads data changes. The tradeoff is size: a long leg can be thousands of points of JSON. We store it as `jsonb` because we only ever read it back whole. If we needed queries like "trips that pass through Oregon", we'd use PostGIS geometry columns instead.
+
+**Why the API recalculates the route when saving, instead of trusting the browser's**
+The browser already has the route from `/route`, so it could send it with the save. We don't, for two reasons. First, trust: anything from the browser can be faked, so the API would have to check thousands of coordinates and that each leg really connects its stops. Recalculating is simpler and always correct. Second, size: a long route is about 200 KB of JSON, over Express's default 100 KB body limit, and that limit is a protection we want to keep (task 28). The cost is one extra ORS call per save. Saves are rare compared with route previews, so that's cheap.
 
 **Why save a trip in one transaction? (planned)**
 A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway, a trip with missing stops would be saved. A transaction means either everything is written or nothing is.

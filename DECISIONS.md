@@ -58,6 +58,21 @@
 - **Why:** it's one line with no new dependency.
 - **Downside:** the API won't start locally without an `api/.env` file, so anyone who clones the repo has to copy `.env.example` first. The README (task 8) has to say this. It also needs Node 20.6 or newer, which our `"node": ">=22"` setting already requires.
 
+## Saving a trip: the browser sends title and places, and the API recalculates the route
+- **How this was decided:** I chose the title behavior (option 1: filled in automatically, editable). Claude chose not to accept a route from the browser (2026-12-27, task 23).
+- **Chose:**
+  - `POST /trips` takes `{ title, places: [{ name, lat, lng }] }`. The title box starts as "<start> to <end>".
+  - Saving (task 24) asks ORS for the route again, so the stored legs always match the stored stops.
+  - Validation is a plain function (`parseTripInput`) that returns either the cleaned trip or a message naming the problem.
+- **Rejected:**
+  - **A required title** (an extra step before every save), or **no title.**
+  - **Having the browser send the route it already has.** It can be faked, it's slow to check, and a long route is about 200 KB, which is over Express's 100 KB default body limit.
+  - **Zod.** Still not needed: two fields and a list are easy to check by hand, and the tests cover it.
+- **Why:** a trip always has a sensible name with no extra click. The database only ever holds routes the API worked out itself. Requests stay small.
+- **Downside:**
+  - One extra ORS call per save, and saving fails if ORS is down at that moment. The straight-line fallback is in the backlog.
+  - The route saved could, in rare cases, differ from the preview the user saw if ORS's road data changed in between.
+
 ## Stop and Leg tables: database-enforced order, cascade deletes, route stored as JSON
 - **How this was decided:** Claude picked this (2026-12-27, task 21).
 - **Chose:**

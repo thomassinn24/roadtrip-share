@@ -92,3 +92,48 @@ app.post("/route", async (req, res) => {
     res.status(502).json({ error: "Routing is unavailable right now." });
   }
 });
+
+const MAX_TITLE_LENGTH = 100;
+const MAX_PLACE_NAME_LENGTH = 200;
+
+type TripInput = { title: string; places: { name: string; lat: number; lng: number }[] };
+
+function isNonEmptyString(value: unknown, maxLength: number): value is string {
+  return typeof value === "string" && value.trim() !== "" && value.length <= maxLength;
+}
+
+// Returns the cleaned-up trip, or a message saying what's wrong with it.
+// No route in the body: the API works it out again when saving, so it never has to trust
+// (or receive) thousands of coordinates from the browser.
+function parseTripInput(body: unknown): TripInput | string {
+  const { title, places } = (body ?? {}) as Record<string, unknown>;
+
+  if (!isNonEmptyString(title, MAX_TITLE_LENGTH)) {
+    return `title must be between 1 and ${MAX_TITLE_LENGTH} characters.`;
+  }
+  if (!Array.isArray(places) || places.length < 2 || places.length > MAX_ROUTE_POINTS) {
+    return `places must be a list of 2 to ${MAX_ROUTE_POINTS} places.`;
+  }
+  for (const place of places) {
+    if (!isValidPoint(place) || !isNonEmptyString((place as { name?: unknown }).name, MAX_PLACE_NAME_LENGTH)) {
+      return `Each place needs a name of 1 to ${MAX_PLACE_NAME_LENGTH} characters, a lat from -90 to 90 and a lng from -180 to 180.`;
+    }
+  }
+
+  // Keep only the fields we store, trimmed, so nothing unexpected reaches the database.
+  return {
+    title: title.trim(),
+    places: places.map(({ name, lat, lng }) => ({ name: name.trim(), lat, lng })),
+  };
+}
+
+app.post("/trips", (req, res) => {
+  const trip = parseTripInput(req.body);
+  if (typeof trip === "string") {
+    res.status(400).json({ error: trip });
+    return;
+  }
+
+  // Task 24 saves the trip. Until then, valid input gets an honest "not built yet".
+  res.status(501).json({ error: "Saving trips isn't built yet." });
+});
