@@ -16,6 +16,10 @@ export async function searchPlaces(query: string): Promise<Place[]> {
   return response.json();
 }
 
+// The API answered with an error message meant for the user (e.g. "No driving route connects
+// these places."). Anything else, like a network failure, is a plain Error.
+export class ApiError extends Error {}
+
 // Must match what POST /route returns in api/src/ors.ts.
 // geometry is GeoJSON ([lng, lat] pairs), distance is in meters and duration in seconds.
 export type Route = {
@@ -33,7 +37,9 @@ export async function getRoute(places: Place[]): Promise<Route> {
     body: JSON.stringify({ points: places.map(({ lat, lng }) => ({ lat, lng })) }),
   });
   if (!response.ok) {
-    throw new Error(`Routing failed with status ${response.status}`);
+    // Our API sends { error: "..." } on failure. If the body isn't that shape, fall back to the status.
+    const body = await response.json().catch(() => null);
+    throw new ApiError(body?.error ?? `Routing failed with status ${response.status}`);
   }
   return response.json();
 }

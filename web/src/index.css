@@ -97,3 +97,7 @@ main {
   border-radius: 8px;
   overflow: hidden;
 }
+
+.route-summary {
+  font-size: 1.1rem;
+}

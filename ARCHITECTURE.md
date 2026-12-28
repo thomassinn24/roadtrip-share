@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-27, after task 17.
+Last updated: 2026-12-27, after task 18.
 
 ## The pieces
 
@@ -27,7 +27,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 |---|---|---|
 | `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
-| OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Drawn on the map. Planned: showing distance, time and errors (task 18) |
+| OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Drawn on the map, with distance, time and errors shown below it |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place and the driving route line (`TripMap.tsx`) |
 
@@ -52,9 +52,9 @@ Render calls `GET /health` to decide whether a deploy is live. The web page stop
    - `distance` in meters and `duration` in seconds for the whole trip
    - `legs`: a distance and duration for each pair of consecutive places, which become Leg rows when the trip is saved
 
-   The API returns 422 if no road route connects the places (for example Seattle to Honolulu), and 502 if ORS fails or rejects the key. 
+   The API returns 422 if ORS won't route these places, either because no road connects them (Seattle to Honolulu) or because the trip is over the free plan's 6,000 km limit (Seattle to Uruguay). It returns 502 if ORS fails or rejects the key. 
 
-   On the web side, `App.tsx` asks for a route in a `useEffect` whenever the trip changes and has both a start and an end. Each request is tagged with an `isCurrent` flag that the effect's cleanup turns off. If the user changes the trip before an answer arrives, the out-of-date answer is ignored instead of overwriting the newer route. The old route is cleared in the click handler, so the map never shows a line for a trip that no longer matches. `TripMap.tsx` creates one GeoJSON source and one line layer when the map's style finishes loading, and after that only swaps the source's data.
+   On the web side, `App.tsx` asks for a route in a `useEffect` whenever the trip changes and has both a start and an end. Each request is tagged with an `isCurrent` flag that the effect's cleanup turns off. If the user changes the trip before an answer arrives, the out-of-date answer is ignored instead of overwriting the newer route. Below the trip list, `RouteSummary.tsx` shows one of three things: "Finding the driving route…", the total distance and time ("1,319 km · 14 h 13 min of driving"), or an error. Errors from our API (`ApiError` in `api.ts`) show the API's own message. Network failures show "Couldn't reach the server…" instead of the browser's raw "Failed to fetch". "Loading" isn't separate state: it's worked out from the other state (a start and an end, but no route and no error yet), so it can't get out of sync. The old route and error are cleared in the click handler, so the map never shows a line for a trip that no longer matches. `TripMap.tsx` creates one GeoJSON source and one line layer when the map's style finishes loading, and after that only swaps the source's data.
 4. Save sends `POST /trips`. The API validates the input and writes the Trip, its Stops and its Legs in **one database transaction**, then returns a random trip ID.
 5. Opening `/trips/:id` loads the trip with `GET /trips/:id`.
 
@@ -107,7 +107,8 @@ Requests don't always finish in the order they were sent. If the user adds a sto
 
 **Failure modes to know**
 - **The provider moves or changes its API:** this already happened. ORS switched off `api.openrouteservice.org` on 2026-11-24 (it now returns 410 Gone) and moved to `api.heigit.org`. Because every ORS call lives in `ors.ts`, the fix was changing one base URL and one path.
-- **ORS is down or slow:** routing fails. The MVP shows a clear error. A straight-line fallback with retry is in the backlog.
+- **ORS is down or slow:** routing fails, and the page says "Routing is unavailable right now." A straight-line fallback with retry is in the backlog.
+- **ORS's free plan limits:** routes over 6,000 km are refused (ORS error code 2004). We found this by testing, not from the docs, after an ambiguous search ("Sacramento" listed Colonia del Sacramento, Uruguay, first) produced a Seattle → Uruguay trip that showed "routing is unavailable". It now gets its own 422 message and a test. The general lesson: map the provider's specific errors to messages users can act on, and keep everything else as a generic 502.
 - **The browser caches `/health`:** the page could say "ok" while the API is down. We saw this happen locally (fix in the backlog).
 - **A library's helper file is left out of the build:** MapLibre loads a separate worker file whose address it works out at runtime, so Vite didn't include it. The map drew only a faint background. The lesson: check the production build, not just the dev server. The fix is in DECISIONS.md.
 - **OpenFreeMap is down:** the map is blank, but search and the trip list still work, since they don't depend on it.

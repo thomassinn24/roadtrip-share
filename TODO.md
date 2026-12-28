@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–17 done; both apps are live. Next is task 18 (distance and time, or an error).**
+Status: **plan approved 2026-12-23. Tasks 1–18 done; both apps are live. Next is task 19 (Supabase project and connection string).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -44,7 +44,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 15. API: `POST /route` takes the stop coordinates, calls ORS directions and returns the route.
 - [x] 16. API: validate `/route` input, and add tests for bad input and for ORS failing.
 - [x] 17. Web: draw the route line on the map.
-- [ ] 18. Web: show distance and duration, or a clear error if routing failed.
+- [x] 18. Web: show distance and duration, or a clear error if routing failed.
 
 ### Save
 - [ ] 19. Create the Supabase project and put the connection string in `api/.env`.
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 18: show the trip's total distance and driving time, or a clear message if routing fails (no road connects the places, or routing is down).
+Task 19: create a Supabase project (the user does this in the browser) and put its database connection string in `api/.env` and on Render.

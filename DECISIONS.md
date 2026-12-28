@@ -63,7 +63,8 @@
 - **Chose:** `ors.ts` throws a `NoRouteError` for that 404, and the route answers 422 with "No driving route connects these places." Any other ORS failure answers 502 with "Routing is unavailable right now." The real error is logged on the server only.
 - **Rejected:** one 502 for every failure. The user couldn't tell "pick different places" apart from "try again later".
 - **Why:** the user needs to know whether to change their trip or wait.
-- **Downside:** this relies on ORS keeping its 404 meaning. If ORS starts returning 404 for something else, we'd show the wrong message. A test with a faked ORS (added in task 16) pins down what we expect.
+- **Added in task 18:** ORS's free plan refuses routes over 6,000 km with a 400 and error code 2004. We found this when a Seattle → Uruguay trip showed "Routing is unavailable right now", which was wrong. It's now also a `NoRouteError` (422) with the message "This trip is too long to route. The limit is 6,000 km of driving." Any other 400 is still a 502, since it would mean our API sent something ORS didn't accept.
+- **Downside:** this relies on ORS keeping its 404 meaning and its 2004 code. If ORS starts returning 404 for something else, we'd show the wrong message. A test with a faked ORS (added in task 16) pins down what we expect.
 - **Also chose:** to return the route as GeoJSON with distance and duration for each leg, not just the totals, since MapLibre draws GeoJSON directly and the data model stores one Leg row per pair of places. A long route is large (about 7,700 points for Seattle to San Francisco). If that becomes a problem, ORS can return a compressed encoded line instead.
 
 ## MapLibre GL JS with OpenFreeMap tiles for the map

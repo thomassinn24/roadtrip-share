@@ -131,7 +131,25 @@ test("POST /route answers 422 when no road connects the places", async (t) => {
   assert.deepEqual(await response.json(), { error: "No driving route connects these places." });
 });
 
+test("POST /route answers 422 when the trip is over ORS's distance limit", async (t) => {
+  // This is how ORS answers Seattle to Uruguay (about 13,000 km).
+  fakeOrs(t, () =>
+    Response.json(
+      { error: { code: 2004, message: "The approximated route distance must not be greater than 6000000.0 meters." } },
+      { status: 400 },
+    ),
+  );
+
+  const response = await postRoute({ points: [SEATTLE, { lat: -34.47, lng: -57.84 }] });
+
+  assert.equal(response.status, 422);
+  assert.deepEqual(await response.json(), {
+    error: "This trip is too long to route. The limit is 6,000 km of driving.",
+  });
+});
+
 for (const [description, reply] of [
+  ["sends any other 400", () => Response.json({ error: { code: 2003, message: "Bad parameter" } }, { status: 400 })],
   ["returns an error", () => Response.json({ error: "Internal error" }, { status: 500 })],
   ["rejects the key", () => Response.json({ error: "Access disallowed" }, { status: 403 })],
   [

@@ -46,7 +46,8 @@ export type Route = {
   legs: { distance: number; duration: number }[];
 };
 
-// ORS answered, but there are no roads connecting the points (e.g. Seattle to Honolulu).
+// ORS answered, but won't give a route for these points: no roads connect them (Seattle to
+// Honolulu), or the trip is over the free plan's distance limit. The message is shown to users.
 // A separate class lets the route handler tell this apart from ORS being down.
 export class NoRouteError extends Error {}
 
@@ -71,6 +72,13 @@ export async function getDrivingRoute(apiKey: string, points: Point[]): Promise<
 
   if (response.status === 404) {
     throw new NoRouteError("No driving route connects these places.");
+  }
+  // Found by testing: ORS's free plan refuses routes over 6,000 km with error code 2004.
+  if (response.status === 400) {
+    const body = (await response.json().catch(() => null)) as { error?: { code?: number } } | null;
+    if (body?.error?.code === 2004) {
+      throw new NoRouteError("This trip is too long to route. The limit is 6,000 km of driving.");
+    }
   }
   if (!response.ok) {
     throw new Error(`ORS directions failed with status ${response.status}`);

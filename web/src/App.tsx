@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { getRoute, type Place, type Route } from "./api";
+import { ApiError, getRoute, type Place, type Route } from "./api";
 import PlaceSearch, { type PlaceRole } from "./PlaceSearch";
+import RouteSummary from "./RouteSummary";
 import TripMap from "./TripMap";
 import TripPlan from "./TripPlan";
 
@@ -11,6 +12,9 @@ export default function App() {
   const [stops, setStops] = useState<Place[]>([]);
   const [end, setEnd] = useState<Place | null>(null);
   const [route, setRoute] = useState<Route | null>(null);
+  const [routeError, setRouteError] = useState("");
+  // Not separate state: we're loading exactly when the trip is complete but has no answer yet.
+  const isRouteLoading = start !== null && end !== null && route === null && routeError === "";
 
   // Ask for a new route whenever the trip changes and has both a start and an end.
   useEffect(() => {
@@ -23,7 +27,15 @@ export default function App() {
       .then((newRoute) => {
         if (isCurrent) setRoute(newRoute);
       })
-      .catch((error) => console.error(error)); // Task 18 shows this to the user.
+      .catch((error) => {
+        console.error(error);
+        if (!isCurrent) return;
+        // Show the API's own message (like "No driving route connects these places."), but not
+        // raw browser errors like "Failed to fetch", which mean nothing to users.
+        setRouteError(
+          error instanceof ApiError ? error.message : "Couldn't reach the server. Check your connection and try again.",
+        );
+      });
     return () => {
       isCurrent = false;
     };
@@ -32,6 +44,7 @@ export default function App() {
   function handlePick(place: Place, role: PlaceRole) {
     // The old route no longer matches the trip, so clear it until the new one arrives.
     setRoute(null);
+    setRouteError("");
     if (role === "start") setStart(place);
     else if (role === "end") setEnd(place);
     // A new array, not push(): React only re-renders when state is replaced.
@@ -44,6 +57,7 @@ export default function App() {
       <TripMap start={start} stops={stops} end={end} route={route} />
       <PlaceSearch onPick={handlePick} />
       <TripPlan start={start} stops={stops} end={end} />
+      <RouteSummary route={route} error={routeError} isLoading={isRouteLoading} />
     </main>
   );
 }
