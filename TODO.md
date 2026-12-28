@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–19 done; both apps are live. Next is task 20 (Prisma and the Trip model).**
+Status: **plan approved 2026-12-23. Tasks 1–20 done; both apps are live. Next is task 21 (Stop and Leg models).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -48,9 +48,9 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 
 ### Save
 - [x] 19. Create the Supabase project and put the connection string in `api/.env`.
-- [ ] 20. Add Prisma and write the Trip model with a random, unguessable ID. Run the first migration.
+- [x] 20. Add Prisma and write the Trip model with a random, unguessable ID. Run the first migration.
 - [ ] 21. Write the Stop and Leg models and run the migration.
-- [ ] 22. Turn on RLS for every table and check that it's on. (The project already turns RLS on for new tables automatically, so this is mostly checking.)
+- [ ] 22. Turn on RLS for every table and check that it's on. (The project already turns RLS on for new tables automatically, and `Trip` and `_prisma_migrations` were checked after task 20, so this is mostly checking Stop and Leg.)
 - [ ] 23. API: validate `POST /trips` input, with tests for bad input.
 - [ ] 24. API: save the trip, stops and route in one transaction, with a test for a valid save.
 - [ ] 25. API: `GET /trips/:id`, with a test for an unknown ID.
@@ -74,7 +74,9 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Mobile layout
 - Seed trips for the demo
 - Use the same TypeScript version in api/ and web/
+- A separate Supabase project for development, so local testing can't touch live data (found 2026-12-27, task 20)
+- Revisit Prisma 8 once its client package catches up, which also clears the `npm audit` warnings from the Prisma command-line tool
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 20: add Prisma to the API (ask first: it's a new dependency), write the Trip model with a random, unguessable ID, and run the first migration against Supabase.
+Task 21: add the Stop and Leg models to `schema.prisma` (Stop: trip, position, name, lat, lng. Leg: trip, from stop, to stop, distance, duration, geometry), deleting a trip's stops and legs with it, and run the migration.

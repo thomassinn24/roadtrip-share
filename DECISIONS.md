@@ -58,6 +58,26 @@
 - **Why:** it's one line with no new dependency.
 - **Downside:** the API won't start locally without an `api/.env` file, so anyone who clones the repo has to copy `.env.example` first. The README (task 8) has to say this. It also needs Node 20.6 or newer, which our `"node": ">=22"` setting already requires.
 
+## Prisma 7.10.1, set up by hand, with Postgres-generated UUIDs
+- **How this was decided:** I approved adding Prisma (named in the brief). Claude picked the version and setup (2026-12-27, task 20).
+- **Chose:**
+  - Prisma **7.10.1**, pinned to the exact version. It needs three packages: `prisma` (the command-line tool, dev only), `@prisma/client`, and `@prisma/adapter-pg`, which brings in the `pg` driver.
+  - `schema.prisma` and `prisma.config.ts` written by hand. The config loads `.env` with Node's built-in `process.loadEnvFile()`.
+  - Trip IDs from Postgres's `gen_random_uuid()`.
+  - The generated client lives in `src/generated/`, isn't committed, and is rebuilt by `postinstall` and `build`.
+- **Rejected:**
+  - **Prisma 8.0.1**, released 2026-12-22, five days before. It's a major rewrite, and its client package was still at 7.x, so the parts didn't match yet.
+  - **Running `prisma init` in the repo.** It also writes its own `.env` and about 80 AI-assistant files. We saw that by running it in a scratch folder first.
+  - **The `dotenv` package,** which Prisma's template expects.
+  - **`cuid()` or auto-increment IDs.**
+  - **Committing generated code.**
+- **Why:** a stable release with matching parts and documentation. No extra packages. Every file in the setup is small enough to explain. Postgres's UUIDs come from a secure random generator, so trip links can't be guessed or listed.
+- **Downside:**
+  - `npm audit` reports 4 "high" issues, all inside the `prisma` command-line tool: a slow-regex bug in its config parser (`effect`) and a MySQL injection issue (`mysql2`, which we don't use). The running API doesn't load either library. The fix npm offers is Prisma 8, so we'll revisit once Prisma 8 settles.
+  - Pinning means we get no automatic updates.
+  - UUIDs are long in URLs (36 characters).
+  - Local development and the live site share one database.
+
 ## Supabase project settings: session pooler, Data API off, automatic RLS
 - **How this was decided:** Claude recommended these while I created the project (2026-12-27, task 19).
 - **Chose:**

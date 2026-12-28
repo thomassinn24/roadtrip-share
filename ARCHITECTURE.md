@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-27, after task 19.
+Last updated: 2026-12-27, after task 20.
 
 ## The pieces
 
@@ -28,7 +28,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 | `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Drawn on the map, with distance, time and errors shown below it |
-| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. No tables yet (tasks 20–25) |
+| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. Built: the `Trip` table. Planned: Stop and Leg tables, saving and loading (tasks 21–25) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place and the driving route line (`TripMap.tsx`) |
 
 ## Main request flows
@@ -58,8 +58,9 @@ Render calls `GET /health` to decide whether a deploy is live. The web page stop
 4. Save sends `POST /trips`. The API validates the input and writes the Trip, its Stops and its Legs in **one database transaction**, then returns a random trip ID.
 5. Opening `/trips/:id` loads the trip with `GET /trips/:id`.
 
-## Data model (planned, MVP subset)
-- **Trip:** random unguessable `id`, `title`, `createdAt`
+## Data model (Trip built, the rest planned; MVP subset)
+The schema lives in `api/prisma/schema.prisma`. Each change becomes a migration in `api/prisma/migrations/`: plain SQL files that are committed, so the database's history can be reviewed and replayed.
+- **Trip (built):** `id` (a UUID made by Postgres's `gen_random_uuid()`), `title`, `createdAt`
 - **Stop:** `tripId`, `position` (its order in the trip), `name`, `lat`, `lng`
 - **Leg:** `tripId`, from stop, to stop, `distance`, `duration`, route `geometry`
 
@@ -69,6 +70,8 @@ The full design adds User, Photo, visibility and `recreatedFromId` after the MVP
 Code goes in git, and settings live outside it.
 - **Locally:** `api/.env` (loaded with Node's `--env-file` flag) and `web/.env`. Git ignores both.
 - **Live:** settings are entered in the Render and Vercel dashboards.
+- **Prisma:** `api/prisma.config.ts` reads `api/.env` with Node's built-in `process.loadEnvFile()` when the file exists (no `dotenv` package). The Prisma client is generated into `api/src/generated/` by `npm install` (a `postinstall` script) and by `npm run build`. It isn't committed. Generating doesn't need the database, so Render can build without `DATABASE_URL`, which was checked with a clean copy.
+- **One database for everything:** local development and the live site use the same Supabase project. Migrations run from the laptop (`npx prisma migrate dev`) change the live database, and test trips saved locally show up in the live data.
 - **Documented:** each app's `.env.example` lists the settings without their real values.
 - Anything named `VITE_...` is built into the browser code, so it's public. Secrets never get that prefix.
 - **Secrets:** `ORS_API_KEY` and `DATABASE_URL` (which contains the database password) live only in `api/.env` and on Render. `DATABASE_URL` uses Supabase's **session pooler** (`...pooler.supabase.com:5432`), not the direct connection, because the direct host is IPv6-only and Render can't connect to IPv6 addresses.
@@ -93,6 +96,9 @@ CORS only controls which web pages a browser lets read our responses. Tools like
 
 **Why unguessable trip IDs? (planned)**
 With no login, a trip's link is the only thing standing between it and everyone else. That's a "capability URL", like an unlisted YouTube link. Sequential IDs (`/trips/1`, `/trips/2`) would let anyone list every trip. The tradeoff: anyone who has the link can see the trip, and there's no way to revoke a link without changing the ID.
+
+**How the unguessable ID works (built)**
+`Trip.id` defaults to Postgres's `gen_random_uuid()`, a version 4 UUID with 122 random bits from a cryptographically secure generator. Guessing a valid one is hopeless: even a billion guesses a second for years wouldn't find one. The database makes the ID, so any way of inserting a trip gets a random one. Rejected: auto-increment numbers (`/trips/1`, `/trips/2`, which anyone can list) and the older `cuid()` (designed to be unique, not to be secret).
 
 **Why save a trip in one transaction? (planned)**
 A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway, a trip with missing stops would be saved. A transaction means either everything is written or nothing is.
@@ -121,6 +127,7 @@ Supabase can generate a REST API for every table (its "Data API"), which the bro
 **What would change at scale**
 - Split MapLibre into its own bundle that loads after the page appears (it's most of the 1.2 MB bundle), or host our own map tiles instead of relying on OpenFreeMap's free servers.
 - Cache popular ORS results, since place search and routes for the same inputs rarely change.
+- A separate Supabase project for development, so local testing and migrations can't touch live data, with migrations applied to production by `prisma migrate deploy` as a deploy step.
 - Put the API and database in the same region. The Supabase project is in US East (Virginia) because the setup form only offered "Americas". Every query from the API crosses that distance.
 - Move rate limiting from the API's memory to a shared store such as Redis, once there's more than one API server.
 - Store route geometry more compactly, or in PostGIS if we ever need queries like "trips near me".
