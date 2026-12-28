@@ -58,6 +58,19 @@
 - **Why:** it's one line with no new dependency.
 - **Downside:** the API won't start locally without an `api/.env` file, so anyone who clones the repo has to copy `.env.example` first. The README (task 8) has to say this. It also needs Node 20.6 or newer, which our `"node": ">=22"` setting already requires.
 
+## Supabase project settings: session pooler, Data API off, automatic RLS
+- **How this was decided:** Claude recommended these while I created the project (2026-12-27, task 19).
+- **Chose:**
+  - Connect through the **session pooler** (`pooler.supabase.com:5432`).
+  - Turn **off** the Data API and automatic API access for new tables.
+  - Turn **on** "Enable RLS on new tables automatically". It adds an `ensure_rls` trigger to the database, which we checked is active.
+- **Rejected:**
+  - The direct connection (`db.<project>.supabase.co`), which is IPv6-only, and Render can't connect to IPv6.
+  - The transaction pooler (port 6543), which is built for serverless functions that open a new connection per request. Our API is a long-running server, and Prisma needs extra settings to work with it.
+  - Leaving the Data API on.
+- **Why:** the session pooler works from both my laptop and Render with one connection string. With the Data API off, the only way into the data is our API, where validation and rate limits live. Automatic RLS means no table can be accidentally left open, and the brief requires RLS on every table.
+- **Downside:** the pooler adds a small hop compared with a direct connection. If we ever want Supabase's generated API or client-side queries, we'd have to turn the Data API back on and write RLS policies. The database ended up in US East (Virginia) because the form only offered "Americas", so the API and database may be in different regions (a little extra time per query). Free projects pause after 7 days with no activity, so the database has to be woken up before a demo.
+
 ## POST /route: separate errors for "no road connects these places" and "routing is down"
 - **How this was decided:** Claude picked this (2026-12-27, task 15) after testing ORS directly. A route with no road path (Seattle to Honolulu) returns 404 "Route could not be found", while a bad key or an outage returns other errors.
 - **Chose:** `ors.ts` throws a `NoRouteError` for that 404, and the route answers 422 with "No driving route connects these places." Any other ORS failure answers 502 with "Routing is unavailable right now." The real error is logged on the server only.

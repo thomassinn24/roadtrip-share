@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–18 done; both apps are live. Next is task 19 (Supabase project and connection string).**
+Status: **plan approved 2026-12-23. Tasks 1–19 done; both apps are live. Next is task 20 (Prisma and the Trip model).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -47,10 +47,10 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 18. Web: show distance and duration, or a clear error if routing failed.
 
 ### Save
-- [ ] 19. Create the Supabase project and put the connection string in `api/.env`.
+- [x] 19. Create the Supabase project and put the connection string in `api/.env`.
 - [ ] 20. Add Prisma and write the Trip model with a random, unguessable ID. Run the first migration.
 - [ ] 21. Write the Stop and Leg models and run the migration.
-- [ ] 22. Turn on RLS for every table and check that it's on.
+- [ ] 22. Turn on RLS for every table and check that it's on. (The project already turns RLS on for new tables automatically, so this is mostly checking.)
 - [ ] 23. API: validate `POST /trips` input, with tests for bad input.
 - [ ] 24. API: save the trip, stops and route in one transaction, with a test for a valid save.
 - [ ] 25. API: `GET /trips/:id`, with a test for an unknown ID.
@@ -60,7 +60,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 ### Protect the API and ship
 - [ ] 28. Limit request body size, with a test that an oversized request is rejected.
 - [ ] 29. Add rate limiting (ask before adding a library), with a test that too many requests are rejected.
-- [ ] 30. Add the ORS key and database URL on Render, redeploy, and run through the whole flow on the live site.
+- [ ] 30. Add the ORS key and database URL on Render, redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity.
 
 ## Backlog (not until the MVP is deployed)
 - Login, users and ownership checks
@@ -77,4 +77,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 19: create a Supabase project (the user does this in the browser) and put its database connection string in `api/.env` and on Render.
+Task 20: add Prisma to the API (ask first: it's a new dependency), write the Trip model with a random, unguessable ID, and run the first migration against Supabase.

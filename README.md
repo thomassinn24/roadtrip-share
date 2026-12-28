@@ -5,12 +5,13 @@ Plan a road trip: enter a start and an end, add stops, see the driving route on 
 - **Live site:** https://roadtrip-share.vercel.app
 - **Live API:** https://roadtrip-share.onrender.com/health
 
-**Status:** early. Both apps are deployed and connected. Place search, the map, routing and saving trips are in progress (see [TODO.md](TODO.md)).
+**Status:** in progress. Both apps are deployed. You can search for places, pick a start, stops and an end, and see the driving route on a map with its distance and time. Saving trips is in progress (see [TODO.md](TODO.md)).
 
 ## Stack
 - **web/**: React, TypeScript and Vite, hosted on Vercel
-- **api/**: Node, Express and TypeScript, hosted on Render
-- **Coming next:** MapLibre with OpenFreeMap tiles, OpenRouteService for place search and routing, and Supabase Postgres with Prisma
+- **web/**: MapLibre GL JS with free OpenFreeMap tiles for the map
+- **api/**: Node, Express and TypeScript, hosted on Render. OpenRouteService for place search and routing
+- **Coming next:** Supabase Postgres with Prisma for saving trips
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how the pieces fit together, and [DECISIONS.md](DECISIONS.md) explains why each choice was made.
 
@@ -21,6 +22,8 @@ You need Node 22 or newer.
 # 1. Create the settings files. Both apps refuse to start without them.
 cp api/.env.example api/.env
 cp web/.env.example web/.env
+#    Then fill in api/.env: ORS_API_KEY (free at openrouteservice.org) and
+#    DATABASE_URL (Supabase > Connect > Session pooler). See the comments in the file.
 
 # 2. Start the API on http://localhost:3001
 cd api

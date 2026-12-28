@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-27, after task 18.
+Last updated: 2026-12-27, after task 19.
 
 ## The pieces
 
@@ -28,7 +28,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 | `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Drawn on the map, with distance, time and errors shown below it |
-| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma. | Planned (tasks 19–25) |
+| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. No tables yet (tasks 20–25) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place and the driving route line (`TripMap.tsx`) |
 
 ## Main request flows
@@ -71,6 +71,7 @@ Code goes in git, and settings live outside it.
 - **Live:** settings are entered in the Render and Vercel dashboards.
 - **Documented:** each app's `.env.example` lists the settings without their real values.
 - Anything named `VITE_...` is built into the browser code, so it's public. Secrets never get that prefix.
+- **Secrets:** `ORS_API_KEY` and `DATABASE_URL` (which contains the database password) live only in `api/.env` and on Render. `DATABASE_URL` uses Supabase's **session pooler** (`...pooler.supabase.com:5432`), not the direct connection, because the direct host is IPv6-only and Render can't connect to IPv6 addresses.
 
 ## Testing
 - **API:** run `npm test` in `api/`. It uses Node's built-in test runner. Tests start the real app on a random free port and send real HTTP requests, so they check exactly what a browser would receive.
@@ -114,8 +115,12 @@ Requests don't always finish in the order they were sent. If the user adds a sto
 - **OpenFreeMap is down:** the map is blank, but search and the trip list still work, since they don't depend on it.
 - **A setting is missing:** the API refuses to start and the web build fails, each with a message naming the missing setting. That's deliberate: the failure shows up in the Render or Vercel deploy log instead of as a broken site.
 
+**Why the browser never talks to the database directly**
+Supabase can generate a REST API for every table (its "Data API"), which the browser could call with a public key. We turned it off when creating the project, so the only way to reach the data is through our Express API, where validation and rate limits live. Row-level security is still turned on for every table, as a second layer: if the Data API were ever switched back on, or a public key leaked, RLS would still block reads and writes. Prisma connects as the table owner, which Postgres lets bypass RLS, so RLS doesn't get in our API's way.
+
 **What would change at scale**
 - Split MapLibre into its own bundle that loads after the page appears (it's most of the 1.2 MB bundle), or host our own map tiles instead of relying on OpenFreeMap's free servers.
 - Cache popular ORS results, since place search and routes for the same inputs rarely change.
+- Put the API and database in the same region. The Supabase project is in US East (Virginia) because the setup form only offered "Americas". Every query from the API crosses that distance.
 - Move rate limiting from the API's memory to a shared store such as Redis, once there's more than one API server.
 - Store route geometry more compactly, or in PostGIS if we ever need queries like "trips near me".
