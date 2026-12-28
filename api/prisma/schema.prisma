@@ -1,5 +1,6 @@
 // The database tables. After changing this file, run `npx prisma migrate dev --name <what-changed>`
-// to create a migration (the SQL that changes the real database) and regenerate the client.
+// to create a migration (the SQL that changes the real database), then `npx prisma generate`
+// to update the client code. Prisma 7's migrate no longer does the second step by itself.
 
 generator client {
   provider = "prisma-client"
@@ -19,4 +20,47 @@ model Trip {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   title     String
   createdAt DateTime @default(now())
+  stops     Stop[]
+  legs      Leg[]
+}
+
+// One place in a trip. The start is position 0, then the stops, then the end.
+model Stop {
+  id       String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId   String @db.Uuid
+  // Deleting a trip deletes its stops, so nothing is left pointing at a trip that's gone.
+  trip     Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  position Int
+  name     String
+  lat      Float
+  lng      Float
+
+  legsFrom Leg[] @relation("LegFrom")
+  legsTo   Leg[] @relation("LegTo")
+
+  // The database refuses two stops at the same position in one trip, so the order is never ambiguous.
+  // This also creates an index starting with tripId, which makes "all stops of a trip" fast.
+  @@unique([tripId, position])
+}
+
+// The drive between two consecutive stops. Saved with the trip, so opening or copying a trip
+// never has to call OpenRouteService again.
+model Leg {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId     String @db.Uuid
+  trip       Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  // A stop starts at most one leg, which the database enforces.
+  fromStopId String @unique @db.Uuid
+  fromStop   Stop   @relation("LegFrom", fields: [fromStopId], references: [id], onDelete: Cascade)
+  toStopId   String @db.Uuid
+  toStop     Stop   @relation("LegTo", fields: [toStopId], references: [id], onDelete: Cascade)
+  // Meters and seconds, as OpenRouteService returns them.
+  distance   Float
+  duration   Float
+  // The road path for this leg as a GeoJSON LineString. Stored as JSON because we only ever
+  // read it back whole to draw it, never search inside it.
+  geometry   Json
+
+  // Postgres doesn't index foreign keys by itself. This keeps "all legs of a trip" fast.
+  @@index([tripId])
 }

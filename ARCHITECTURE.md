@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-27, after task 20.
+Last updated: 2026-12-27, after tasks 21–22.
 
 ## The pieces
 
@@ -28,7 +28,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 | `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Drawn on the map, with distance, time and errors shown below it |
-| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. Built: the `Trip` table. Planned: Stop and Leg tables, saving and loading (tasks 21–25) |
+| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. Built: `Trip`, `Stop` and `Leg` tables, with RLS on all of them. Planned: saving and loading (tasks 23–25) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place and the driving route line (`TripMap.tsx`) |
 
 ## Main request flows
@@ -58,11 +58,15 @@ Render calls `GET /health` to decide whether a deploy is live. The web page stop
 4. Save sends `POST /trips`. The API validates the input and writes the Trip, its Stops and its Legs in **one database transaction**, then returns a random trip ID.
 5. Opening `/trips/:id` loads the trip with `GET /trips/:id`.
 
-## Data model (Trip built, the rest planned; MVP subset)
+## Data model (built; MVP subset)
 The schema lives in `api/prisma/schema.prisma`. Each change becomes a migration in `api/prisma/migrations/`: plain SQL files that are committed, so the database's history can be reviewed and replayed.
 - **Trip (built):** `id` (a UUID made by Postgres's `gen_random_uuid()`), `title`, `createdAt`
-- **Stop:** `tripId`, `position` (its order in the trip), `name`, `lat`, `lng`
-- **Leg:** `tripId`, from stop, to stop, `distance`, `duration`, route `geometry`
+- **Stop (built):** `tripId`, `position` (0 is the start, then the stops, then the end), `name`, `lat`, `lng`. A unique rule on `(tripId, position)` means two stops can't share a place in the order.
+- **Leg (built):** `tripId`, `fromStopId`, `toStopId`, `distance` (meters), `duration` (seconds), `geometry` (the road path as GeoJSON, stored as `jsonb`). A unique rule on `fromStopId` means a stop starts at most one leg.
+- **Deleting:** deleting a trip deletes its stops and legs (`ON DELETE CASCADE`), so no rows are left pointing at a trip that's gone.
+- **Indexes:** Postgres doesn't index foreign keys by itself. `Stop` lookups by trip use the `(tripId, position)` unique index, and `Leg` has its own index on `tripId`.
+- **Row-level security:** on for all four tables (`Trip`, `Stop`, `Leg`, `_prisma_migrations`), checked in `pg_class.relrowsecurity` after the migrations. No policies are written, so only the table owner, our API, can read or write.
+- **Checked against the real database:** a trip with 2 stops and 1 leg saved and loaded in order, a duplicate position and a second leg from the same stop were refused (Prisma error `P2002`), and deleting the trip left 0 stops and 0 legs.
 
 The full design adds User, Photo, visibility and `recreatedFromId` after the MVP (see CLAUDE.md).
 
@@ -99,6 +103,9 @@ With no login, a trip's link is the only thing standing between it and everyone 
 
 **How the unguessable ID works (built)**
 `Trip.id` defaults to Postgres's `gen_random_uuid()`, a version 4 UUID with 122 random bits from a cryptographically secure generator. Guessing a valid one is hopeless: even a billion guesses a second for years wouldn't find one. The database makes the ID, so any way of inserting a trip gets a random one. Rejected: auto-increment numbers (`/trips/1`, `/trips/2`, which anyone can list) and the older `cuid()` (designed to be unique, not to be secret).
+
+**Why store legs instead of recalculating routes?**
+A Leg stores the road path, distance and time between two stops. Opening a trip, or later copying it with Recreate, reads these rows instead of calling OpenRouteService again. That's faster, uses none of the routing quota, and the trip still shows its route even if ORS is down or its roads data changes. The tradeoff is size: a long leg can be thousands of points of JSON. We store it as `jsonb` because we only ever read it back whole. If we needed queries like "trips that pass through Oregon", we'd use PostGIS geometry columns instead.
 
 **Why save a trip in one transaction? (planned)**
 A trip is a Trip row plus many Stop and Leg rows. If the server crashed halfway, a trip with missing stops would be saved. A transaction means either everything is written or nothing is.

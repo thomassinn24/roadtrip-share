@@ -58,6 +58,25 @@
 - **Why:** it's one line with no new dependency.
 - **Downside:** the API won't start locally without an `api/.env` file, so anyone who clones the repo has to copy `.env.example` first. The README (task 8) has to say this. It also needs Node 20.6 or newer, which our `"node": ">=22"` setting already requires.
 
+## Stop and Leg tables: database-enforced order, cascade deletes, route stored as JSON
+- **How this was decided:** Claude picked this (2026-12-27, task 21).
+- **Chose:**
+  - `Stop.position`, with a unique rule on `(tripId, position)`, for the order.
+  - `Leg` points to its from and to stops, with a unique rule on `fromStopId`.
+  - `ON DELETE CASCADE` from Trip to Stop and Leg.
+  - The leg's road path stored as `jsonb` (a GeoJSON LineString).
+  - UUID IDs on every table.
+- **Rejected:**
+  - **Keeping the order as a list inside Trip,** which would make stops impossible to query or reference.
+  - **Recalculating routes on every load.**
+  - **PostGIS geometry columns,** which bring more setup for queries we don't need.
+- **Why:** the database itself refuses an ambiguous order or a stop with two outgoing legs, so a bug in the API can't save a broken trip. Cascades mean deleting a trip can't leave orphans. Stored legs make loading and Recreate fast and independent of ORS. We checked all of this against the real database.
+- **Downside:**
+  - Reordering stops (backlog) will need care: swapping two positions breaks the unique rule partway through unless it's done in a transaction with a temporary position.
+  - `jsonb` paths are large and can't be searched by location.
+  - ORS returns one path for the whole route, so saving (task 24) has to cut it into legs using ORS's `way_points` (where each stop falls in the path).
+- **Also found:** in Prisma 7, `prisma migrate dev` no longer regenerates the client, so `npx prisma generate` must follow it. The first check failed because the client didn't yet know about Stop. The comment in `schema.prisma` now says so.
+
 ## Prisma 7.10.1, set up by hand, with Postgres-generated UUIDs
 - **How this was decided:** I approved adding Prisma (named in the brief). Claude picked the version and setup (2026-12-27, task 20).
 - **Chose:**
