@@ -86,6 +86,7 @@
   - **A required title** (an extra step before every save), or **no title.**
   - **Having the browser send the route it already has.** It can be faked, it's slow to check, and a long route is about 200 KB, which is over Express's 100 KB default body limit.
   - **Zod.** Still not needed: two fields and a list are easy to check by hand, and the tests cover it.
+- **Built in task 26:** the suggested title follows the start and end until the user edits it (`customTitle` is `null` until then). Save is disabled until a route has been found.
 - **Why:** a trip always has a sensible name with no extra click. The database only ever holds routes the API worked out itself. Requests stay small.
 - **Downside:**
   - One extra ORS call per save, and saving fails if ORS is down at that moment. The straight-line fallback is in the backlog.

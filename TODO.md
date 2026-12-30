@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–25 done; both apps are live. Next is task 26 (Save button that shows the link).**
+Status: **plan approved 2026-12-23. Tasks 1–26 done; both apps are live. Next is task 27 (page that opens a trip from its link).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -54,8 +54,8 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 23. API: validate `POST /trips` input, with tests for bad input.
 - [x] 24. API: save the trip, stops and route in one transaction, with a test for a valid save. (The API asks ORS for the route again, then cuts its geometry into one path per leg using ORS's `way_points`. If ORS fails, return its error and save nothing. The straight-line fallback is in the backlog.)
 - [x] 25. API: `GET /trips/:id`, with a test for an unknown ID.
-- [ ] 26. Web: a Save button that saves the trip and shows its link.
-- [ ] 27. Web: a page that opens a saved trip from its link.
+- [x] 26. Web: a Save button that saves the trip and shows its link.
+- [ ] 27. Web: a page that opens a saved trip from its link. (Vercel needs a rewrite so `/trips/<id>` serves the app instead of a 404.)
 
 ### Protect the API and ship
 - [ ] 28. Limit request body size, with a test that an oversized request is rejected.
@@ -79,4 +79,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 26: add a title box (filled in as "<start> to <end>", editable) and a Save button to the web app. It calls `POST /trips` and shows the trip's link, with errors shown if saving fails.
+Task 27: when the page is opened at `/trips/<id>`, load the trip with `GET /trips/:id` and show its title, stops, route line and total distance and time. Handle "Trip not found". Add a Vercel rewrite so the link works when opened directly.

@@ -43,3 +43,19 @@ export async function getRoute(places: Place[]): Promise<Route> {
   }
   return response.json();
 }
+
+// Saves a trip. The API works out the route again itself, so only the title and places are sent.
+// Returns the new trip's ID, which is also its share link.
+export async function saveTrip(title: string, places: Place[]): Promise<string> {
+  const response = await fetch(new URL("/trips", API_URL), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, places: places.map(({ name, lat, lng }) => ({ name, lat, lng })) }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(body?.error ?? `Saving failed with status ${response.status}`);
+  }
+  const { id } = (await response.json()) as { id: string };
+  return id;
+}

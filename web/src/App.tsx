@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getRoute, type Place, type Route } from "./api";
 import PlaceSearch, { type PlaceRole } from "./PlaceSearch";
 import RouteSummary from "./RouteSummary";
+import SaveTrip from "./SaveTrip";
 import TripMap from "./TripMap";
 import TripPlan from "./TripPlan";
 
@@ -58,6 +59,7 @@ export default function App() {
       <PlaceSearch onPick={handlePick} />
       <TripPlan start={start} stops={stops} end={end} />
       <RouteSummary route={route} error={routeError} isLoading={isRouteLoading} />
+      <SaveTrip places={start && end ? [start, ...stops, end] : []} canSave={route !== null} />
     </main>
   );
 }

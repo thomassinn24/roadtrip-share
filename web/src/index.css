@@ -101,3 +101,27 @@ main {
 .route-summary {
   font-size: 1.1rem;
 }
+
+.save {
+  margin-top: 1.5rem;
+}
+
+.save label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.saved {
+  overflow-wrap: anywhere;
+}
+
+.saved button {
+  padding: 0.2rem 0.6rem;
+  font: inherit;
+  font-size: 0.85rem;
+  background: white;
+  border: 1px solid #c4c9cf;
+  border-radius: 6px;
+  cursor: pointer;
+}
