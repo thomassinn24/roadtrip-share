@@ -1,6 +1,8 @@
 import cors from "cors";
 import express from "express";
-import { getDrivingRoute, NoRouteError, searchPlaces, type Point } from "./ors.js";
+import { createPrisma } from "./db.js";
+import { getDrivingRoute, NoRouteError, searchPlaces, type Point, type Route } from "./ors.js";
+import { saveTrip, type TripInput } from "./trips.js";
 
 // Fail at startup instead of running with a missing setting in production.
 function requireEnv(name: string): string {
@@ -13,6 +15,9 @@ function requireEnv(name: string): string {
 
 const webOrigin = requireEnv("WEB_ORIGIN");
 const orsApiKey = requireEnv("ORS_API_KEY");
+
+// Exported so tests can check what was saved, and clear the test database between tests.
+export const prisma = createPrisma(requireEnv("DATABASE_URL"));
 
 export const app = express();
 
@@ -96,8 +101,6 @@ app.post("/route", async (req, res) => {
 const MAX_TITLE_LENGTH = 100;
 const MAX_PLACE_NAME_LENGTH = 200;
 
-type TripInput = { title: string; places: { name: string; lat: number; lng: number }[] };
-
 function isNonEmptyString(value: unknown, maxLength: number): value is string {
   return typeof value === "string" && value.trim() !== "" && value.length <= maxLength;
 }
@@ -127,13 +130,32 @@ function parseTripInput(body: unknown): TripInput | string {
   };
 }
 
-app.post("/trips", (req, res) => {
+app.post("/trips", async (req, res) => {
   const trip = parseTripInput(req.body);
   if (typeof trip === "string") {
     res.status(400).json({ error: trip });
     return;
   }
 
-  // Task 24 saves the trip. Until then, valid input gets an honest "not built yet".
-  res.status(501).json({ error: "Saving trips isn't built yet." });
+  // Work out the route again rather than trusting one sent by the browser (see DECISIONS.md).
+  let route: Route;
+  try {
+    route = await getDrivingRoute(orsApiKey, trip.places);
+  } catch (error) {
+    if (error instanceof NoRouteError) {
+      res.status(422).json({ error: error.message });
+      return;
+    }
+    console.error(error);
+    res.status(502).json({ error: "Routing is unavailable right now, so the trip wasn't saved. Please try again." });
+    return;
+  }
+
+  try {
+    // 201 Created, with the new trip's ID. The ID is its share link, so it's all the browser needs.
+    res.status(201).json({ id: await saveTrip(prisma, trip, route) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Couldn't save the trip. Please try again." });
+  }
 });

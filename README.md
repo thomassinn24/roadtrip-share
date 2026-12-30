@@ -39,10 +39,18 @@ npm run dev
 Open http://localhost:5173. It should say "API status: ok".
 
 ## Tests
+The API tests save real trips, so they need a local Postgres database (for example [Postgres.app](https://postgresapp.com)). They never touch the live Supabase database. One-time setup:
+```bash
+createdb roadtrip_share_test
+cd api
+DATABASE_URL="postgresql://$USER@localhost:5432/roadtrip_share_test" npx prisma migrate deploy
+```
+Then run them:
 ```bash
 cd api
 npm test
 ```
+After adding a new migration, run the `migrate deploy` line again so the test database catches up.
 
 ## Deployment
 Every push to `main` redeploys both apps.

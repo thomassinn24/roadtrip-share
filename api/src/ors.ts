@@ -39,11 +39,14 @@ export type LineString = { type: "LineString"; coordinates: [number, number][] }
 
 // distance is in meters and duration in seconds, as ORS returns them.
 // legs has one entry per pair of consecutive points (start to stop 1, stop 1 to stop 2, ...).
+// wayPoints gives, for each point sent, its index in geometry.coordinates: [0, 1750, 7720] means
+// the second place is at coordinate 1750. Saving uses it to cut the path into one piece per leg.
 export type Route = {
   geometry: LineString;
   distance: number;
   duration: number;
   legs: { distance: number; duration: number }[];
+  wayPoints: number[];
 };
 
 // ORS answered, but won't give a route for these points: no roads connect them (Seattle to
@@ -57,6 +60,7 @@ type DirectionsResponse = {
     properties: {
       summary: { distance: number; duration: number };
       segments: { distance: number; duration: number }[];
+      way_points: number[];
     };
   }[];
 };
@@ -91,5 +95,15 @@ export async function getDrivingRoute(apiKey: string, points: Point[]): Promise<
     distance: feature.properties.summary.distance,
     duration: feature.properties.summary.duration,
     legs: feature.properties.segments.map(({ distance, duration }) => ({ distance, duration })),
+    wayPoints: feature.properties.way_points,
   };
+}
+
+// Cuts the whole route's path into one path per leg. Neighboring legs share their joining point
+// (the stop), so each leg's line starts exactly where the previous one ended.
+export function splitRouteIntoLegs(route: Route): LineString[] {
+  return route.legs.map((_, index) => ({
+    type: "LineString",
+    coordinates: route.geometry.coordinates.slice(route.wayPoints[index], route.wayPoints[index + 1] + 1),
+  }));
 }

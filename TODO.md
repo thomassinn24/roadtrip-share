@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–23 done; both apps are live. Next is task 24 (save the trip in one transaction).**
+Status: **plan approved 2026-12-23. Tasks 1–24 done; both apps are live. Next is task 25 (`GET /trips/:id`). **Before pushing task 24, add `DATABASE_URL` on Render**, or the live API won't start.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -52,7 +52,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 21. Write the Stop and Leg models and run the migration.
 - [x] 22. Turn on RLS for every table and check that it's on. (Turned on automatically by the Supabase project. Checked on all four tables after task 21.)
 - [x] 23. API: validate `POST /trips` input, with tests for bad input.
-- [ ] 24. API: save the trip, stops and route in one transaction, with a test for a valid save. (The API asks ORS for the route again, then cuts its geometry into one path per leg using ORS's `way_points`. If ORS fails, return its error and save nothing. The straight-line fallback is in the backlog.)
+- [x] 24. API: save the trip, stops and route in one transaction, with a test for a valid save. (The API asks ORS for the route again, then cuts its geometry into one path per leg using ORS's `way_points`. If ORS fails, return its error and save nothing. The straight-line fallback is in the backlog.)
 - [ ] 25. API: `GET /trips/:id`, with a test for an unknown ID.
 - [ ] 26. Web: a Save button that saves the trip and shows its link.
 - [ ] 27. Web: a page that opens a saved trip from its link.
@@ -60,7 +60,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 ### Protect the API and ship
 - [ ] 28. Limit request body size, with a test that an oversized request is rejected.
 - [ ] 29. Add rate limiting (ask before adding a library), with a test that too many requests are rejected.
-- [ ] 30. Add the ORS key and database URL on Render, redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity.
+- [ ] 30. Check the ORS key and database URL are set on Render (the database URL had to be added early, with task 24), redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity.
 
 ## Backlog (not until the MVP is deployed)
 - Login, users and ownership checks
@@ -79,4 +79,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 24: in `POST /trips`, get the route from ORS, split it into legs with `way_points`, and save the Trip, Stops and Legs in one Prisma transaction, returning the trip ID. Add a test for a valid save and for ORS failing (nothing saved).
+Task 25: add `GET /trips/:id`, returning the trip, its stops in order and its legs, with tests for a saved trip, an unknown ID (404) and an ID that isn't a UUID (404, without querying the database).

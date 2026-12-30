@@ -58,6 +58,24 @@
 - **Why:** it's one line with no new dependency.
 - **Downside:** the API won't start locally without an `api/.env` file, so anyone who clones the repo has to copy `.env.example` first. The README (task 8) has to say this. It also needs Node 20.6 or newer, which our `"node": ">=22"` setting already requires.
 
+## Test saving against a real local Postgres, not a mocked Prisma
+- **How this was decided:** Claude picked this (2026-12-30, task 24). Postgres.app was already installed.
+- **Chose:**
+  - A local database `roadtrip_share_test`, migrated with `prisma migrate deploy`.
+  - The test file sets `DATABASE_URL` to it and refuses to run if the URL mentions Supabase.
+  - Every trip is deleted before each test.
+  - The app exports its `prisma` client so tests can inspect what was saved.
+- **Rejected:**
+  - **Testing against Supabase,** our only database, the live one. The tests delete every trip.
+  - **A second Supabase project for tests,** which is slower and needs the network.
+  - **Mocking Prisma,** which wouldn't test the real SQL, the unique rules or the transaction.
+- **Why:** the riskiest part of saving is the database behavior itself: the transaction rolling back and the constraints holding. Only a real Postgres tests that. A local one is fast (the whole suite runs in under a second) and can't touch live data.
+- **Downside:**
+  - Anyone running the tests needs Postgres installed, plus a one-time setup (in the README).
+  - The test database must be migrated again after each new migration.
+  - Local Postgres is version 18 while Supabase runs 17. Fine for what we use, but not identical.
+- **Also:** two existing local databases (`roadtrip`, `roadtrip_test`) belong to an earlier project and were left alone.
+
 ## Saving a trip: the browser sends title and places, and the API recalculates the route
 - **How this was decided:** I chose the title behavior (option 1: filled in automatically, editable). Claude chose not to accept a route from the browser (2026-12-27, task 23).
 - **Chose:**

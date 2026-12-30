@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import type { AddressInfo } from "node:net";
-import { after, before, test, type TestContext } from "node:test";
+import { after, before, beforeEach, test, type TestContext } from "node:test";
+import { userInfo } from "node:os";
 import { promisify } from "node:util";
 
 const WEB_ORIGIN = "http://localhost:5173";
@@ -9,7 +10,14 @@ const WEB_ORIGIN = "http://localhost:5173";
 // app.ts checks its settings as soon as it's imported, so set them first and import afterwards.
 process.env.WEB_ORIGIN = WEB_ORIGIN;
 process.env.ORS_API_KEY = "test-key";
-const { app } = await import("./app.js");
+// Tests save real trips, so they use a separate local database, never the live one on Supabase.
+// Setup steps are in the README. TEST_DATABASE_URL can point somewhere else if needed.
+process.env.DATABASE_URL =
+  process.env.TEST_DATABASE_URL ?? `postgresql://${userInfo().username}@localhost:5432/roadtrip_share_test`;
+if (process.env.DATABASE_URL.includes("supabase")) {
+  throw new Error("Tests must not run against Supabase: they delete every trip.");
+}
+const { app, prisma } = await import("./app.js");
 
 let server: ReturnType<typeof app.listen>;
 let baseUrl: string;
@@ -21,8 +29,14 @@ before(async () => {
   baseUrl = `http://localhost:${(server.address() as AddressInfo).port}`;
 });
 
-after(() => {
+// Every test starts with an empty database, so one test's trips can't affect another's.
+beforeEach(async () => {
+  await prisma.trip.deleteMany(); // Stops and legs go with them (ON DELETE CASCADE).
+});
+
+after(async () => {
   server.close();
+  await prisma.$disconnect();
 });
 
 test("GET /health returns ok", async () => {
@@ -91,6 +105,7 @@ const ORS_ROUTE = {
       properties: {
         summary: { distance: 280000, duration: 10800 },
         segments: [{ distance: 280000, duration: 10800, steps: [] }],
+        way_points: [0, 2],
       },
     },
   ],
@@ -108,6 +123,7 @@ test("POST /route returns the route from ORS", async (t) => {
     distance: 280000,
     duration: 10800,
     legs: [{ distance: 280000, duration: 10800 }],
+    wayPoints: [0, 2],
   });
 
   // ORS was called once, with the key, and with [lng, lat] pairs (GeoJSON order).
@@ -210,11 +226,120 @@ const VALID_TRIP = {
   ],
 };
 
-test("POST /trips accepts a valid trip (saving comes in task 24)", async () => {
+// A 3-place route as ORS would return it: Seattle, then Portland at coordinate 2, then Eugene at 4.
+const SEATTLE_PORTLAND_EUGENE = {
+  title: "  Seattle to Eugene  ",
+  places: [
+    { name: " Seattle, WA, USA ", ...SEATTLE },
+    { name: "Portland, OR, USA", ...PORTLAND },
+    { name: "Eugene, OR, USA", lat: 44.05, lng: -123.09 },
+  ],
+};
+const ORS_THREE_PLACES = {
+  features: [
+    {
+      geometry: {
+        type: "LineString",
+        coordinates: [[-122.33, 47.67], [-122.5, 46.5], [-122.68, 45.52], [-122.9, 44.8], [-123.09, 44.05]],
+      },
+      properties: {
+        summary: { distance: 460000, duration: 17000 },
+        segments: [
+          { distance: 280000, duration: 10800 },
+          { distance: 180000, duration: 6200 },
+        ],
+        way_points: [0, 2, 4],
+      },
+    },
+  ],
+};
+
+test("POST /trips saves the trip, its stops in order and one leg per pair of stops", async (t) => {
+  fakeOrs(t, () => Response.json(ORS_THREE_PLACES));
+
+  const response = await postTrip(SEATTLE_PORTLAND_EUGENE);
+
+  assert.equal(response.status, 201);
+  const { id } = await response.json();
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, "a random (version 4) UUID");
+
+  const saved = await prisma.trip.findUniqueOrThrow({
+    where: { id },
+    include: { stops: { orderBy: { position: "asc" } }, legs: { include: { fromStop: true, toStop: true } } },
+  });
+  assert.equal(saved.title, "Seattle to Eugene"); // trimmed
+  assert.deepEqual(
+    saved.stops.map(({ position, name, lat, lng }) => ({ position, name, lat, lng })),
+    [
+      { position: 0, name: "Seattle, WA, USA", ...SEATTLE },
+      { position: 1, name: "Portland, OR, USA", ...PORTLAND },
+      { position: 2, name: "Eugene, OR, USA", lat: 44.05, lng: -123.09 },
+    ],
+  );
+
+  // Each leg joins consecutive stops and gets its own piece of the path, split at way_points.
+  const legs = saved.legs.sort((a, b) => a.fromStop.position - b.fromStop.position);
+  assert.deepEqual(
+    legs.map((leg) => ({
+      from: leg.fromStop.name,
+      to: leg.toStop.name,
+      distance: leg.distance,
+      duration: leg.duration,
+      geometry: leg.geometry,
+    })),
+    [
+      {
+        from: "Seattle, WA, USA",
+        to: "Portland, OR, USA",
+        distance: 280000,
+        duration: 10800,
+        geometry: { type: "LineString", coordinates: [[-122.33, 47.67], [-122.5, 46.5], [-122.68, 45.52]] },
+      },
+      {
+        from: "Portland, OR, USA",
+        to: "Eugene, OR, USA",
+        distance: 180000,
+        duration: 6200,
+        geometry: { type: "LineString", coordinates: [[-122.68, 45.52], [-122.9, 44.8], [-123.09, 44.05]] },
+      },
+    ],
+  );
+});
+
+test("POST /trips saves nothing if the database fails halfway (one transaction)", async (t) => {
+  // A distance that isn't a number makes the second step (creating legs) fail after the trip
+  // and its stops have already been written. The transaction must undo those too.
+  const broken = structuredClone(ORS_THREE_PLACES);
+  (broken.features[0].properties.segments[1] as { distance: unknown }).distance = "not a number";
+  fakeOrs(t, () => Response.json(broken));
+  t.mock.method(console, "error", () => {});
+
+  const response = await postTrip(SEATTLE_PORTLAND_EUGENE);
+
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: "Couldn't save the trip. Please try again." });
+  assert.equal(await prisma.trip.count(), 0);
+  assert.equal(await prisma.stop.count(), 0, "the stops written before the failure were rolled back");
+});
+
+test("POST /trips saves nothing and answers 502 when ORS fails", async (t) => {
+  fakeOrs(t, () => Response.json({ error: "Internal error" }, { status: 500 }));
+  t.mock.method(console, "error", () => {});
+
   const response = await postTrip(VALID_TRIP);
 
-  // 501 rather than 400 shows the input passed validation.
-  assert.equal(response.status, 501);
+  assert.equal(response.status, 502);
+  assert.equal(await prisma.trip.count(), 0);
+});
+
+test("POST /trips saves nothing and answers 422 when no road connects the places", async (t) => {
+  fakeOrs(t, () => Response.json({ error: { code: 2009 } }, { status: 404 }));
+
+  const response = await postTrip(VALID_TRIP);
+
+  assert.equal(response.status, 422);
+  assert.deepEqual(await response.json(), { error: "No driving route connects these places." });
+  assert.equal(await prisma.trip.count(), 0);
 });
 
 const TITLE_ERROR = "title must be between 1 and 100 characters.";
@@ -239,11 +364,15 @@ for (const [description, body, error] of [
   ["a lat is out of range", { title: "Trip", places: [first, { ...second, lat: 91 }] }, PLACE_ERROR],
   ["a lng is text", { title: "Trip", places: [first, { ...second, lng: "-122.68" }] }, PLACE_ERROR],
 ] as const) {
-  test(`POST /trips answers 400 when ${description}`, async () => {
+  test(`POST /trips answers 400 when ${description}`, async (t) => {
+    const calls = fakeOrs(t, () => Response.json(ORS_THREE_PLACES));
+
     const response = await postTrip(body);
 
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error });
+    assert.equal(calls.length, 0, "bad input must never reach ORS");
+    assert.equal(await prisma.trip.count(), 0);
   });
 }
 
