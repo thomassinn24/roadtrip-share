@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–24 done; both apps are live. Next is task 25 (`GET /trips/:id`). **Before pushing task 24, add `DATABASE_URL` on Render**, or the live API won't start.**
+Status: **plan approved 2026-12-23. Tasks 1–25 done; both apps are live. Next is task 26 (Save button that shows the link).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -53,7 +53,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 22. Turn on RLS for every table and check that it's on. (Turned on automatically by the Supabase project. Checked on all four tables after task 21.)
 - [x] 23. API: validate `POST /trips` input, with tests for bad input.
 - [x] 24. API: save the trip, stops and route in one transaction, with a test for a valid save. (The API asks ORS for the route again, then cuts its geometry into one path per leg using ORS's `way_points`. If ORS fails, return its error and save nothing. The straight-line fallback is in the backlog.)
-- [ ] 25. API: `GET /trips/:id`, with a test for an unknown ID.
+- [x] 25. API: `GET /trips/:id`, with a test for an unknown ID.
 - [ ] 26. Web: a Save button that saves the trip and shows its link.
 - [ ] 27. Web: a page that opens a saved trip from its link.
 
@@ -79,4 +79,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 25: add `GET /trips/:id`, returning the trip, its stops in order and its legs, with tests for a saved trip, an unknown ID (404) and an ID that isn't a UUID (404, without querying the database).
+Task 26: add a title box (filled in as "<start> to <end>", editable) and a Save button to the web app. It calls `POST /trips` and shows the trip's link, with errors shown if saving fails.

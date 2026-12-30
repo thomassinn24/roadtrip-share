@@ -2,7 +2,7 @@ import cors from "cors";
 import express from "express";
 import { createPrisma } from "./db.js";
 import { getDrivingRoute, NoRouteError, searchPlaces, type Point, type Route } from "./ors.js";
-import { saveTrip, type TripInput } from "./trips.js";
+import { loadTrip, saveTrip, type TripInput } from "./trips.js";
 
 // Fail at startup instead of running with a missing setting in production.
 function requireEnv(name: string): string {
@@ -157,5 +157,32 @@ app.post("/trips", async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Couldn't save the trip. Please try again." });
+  }
+});
+
+// Any UUID, in the 8-4-4-4-12 hex format Postgres uses.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+app.get("/trips/:id", async (req, res) => {
+  const { id } = req.params;
+
+  // Something that isn't a UUID can't be a trip, so answer 404 without asking the database
+  // (Postgres would reject it with an error, which would otherwise become a confusing 500).
+  // The same 404 as an unknown ID, so the response never hints at which IDs exist.
+  if (!UUID_PATTERN.test(id)) {
+    res.status(404).json({ error: "Trip not found." });
+    return;
+  }
+
+  try {
+    const trip = await loadTrip(prisma, id);
+    if (!trip) {
+      res.status(404).json({ error: "Trip not found." });
+      return;
+    }
+    res.json(trip);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Couldn't load the trip. Please try again." });
   }
 });

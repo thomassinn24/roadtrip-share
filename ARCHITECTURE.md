@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-30, after task 24.
+Last updated: 2026-12-30, after task 25.
 
 ## The pieces
 
@@ -28,7 +28,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 | `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), with all API calls in `api.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Drawn on the map, with distance, time and errors shown below it |
-| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. Built: `Trip`, `Stop` and `Leg` tables, with RLS on all of them. Built: saving. Planned: loading (task 25) |
+| Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. Built: `Trip`, `Stop` and `Leg` tables, with RLS on all of them. Built: saving and loading |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place and the driving route line (`TripMap.tsx`) |
 
 ## Main request flows
@@ -56,7 +56,7 @@ Render calls `GET /health` to decide whether a deploy is live. The web page stop
 
    On the web side, `App.tsx` asks for a route in a `useEffect` whenever the trip changes and has both a start and an end. Each request is tagged with an `isCurrent` flag that the effect's cleanup turns off. If the user changes the trip before an answer arrives, the out-of-date answer is ignored instead of overwriting the newer route. Below the trip list, `RouteSummary.tsx` shows one of three things: "Finding the driving route…", the total distance and time ("1,319 km · 14 h 13 min of driving"), or an error. Errors from our API (`ApiError` in `api.ts`) show the API's own message. Network failures show "Couldn't reach the server…" instead of the browser's raw "Failed to fetch". "Loading" isn't separate state: it's worked out from the other state (a start and an end, but no route and no error yet), so it can't get out of sync. The old route and error are cleared in the click handler, so the map never shows a line for a trip that no longer matches. `TripMap.tsx` creates one GeoJSON source and one line layer when the map's style finishes loading, and after that only swaps the source's data.
 4. Save sends `POST /trips` with `{ title, places: [{ name, lat, lng }, ...] }`. The title box starts as "<start> to <end>" and can be edited. **Validation is built (task 23):** the title must be 1–100 characters, there must be 2–25 places, and each needs a name of 1–200 characters and valid coordinates. Only those fields are kept, trimmed. **Saving is built (task 24):** the API asks ORS for the route again (`getDrivingRoute`), cuts the path into one piece per leg using ORS's `way_points` (`splitRouteIntoLegs`), then `saveTrip` in `trips.ts` writes the Trip, its Stops and its Legs in **one database transaction** and returns 201 with `{ id }`. If ORS finds no road, the answer is 422. If ORS fails, it's 502. If the database fails, it's 500. In each case nothing is saved. A real Seattle → Portland → San Francisco save took about 2.7 s: roughly 1 s for ORS, and the rest is database round trips from the laptop to Virginia.
-5. Opening `/trips/:id` loads the trip with `GET /trips/:id`.
+5. **Loading is built (task 25):** `GET /trips/:id` returns `{ id, title, createdAt, stops, legs }`, with stops in order and each leg's `fromPosition`, `toPosition`, distance, duration and road path. It's one database query and never calls ORS. Anything that isn't a UUID, and any UUID with no trip, gets the same `404 Trip not found.` A real 300 km trip loads in about 0.8 s, and the response is 42 KB, almost all of it the road path. **Planned:** the page that opens a trip from its link (task 27).
 
 ## Data model (built; MVP subset)
 The schema lives in `api/prisma/schema.prisma`. Each change becomes a migration in `api/prisma/migrations/`: plain SQL files that are committed, so the database's history can be reviewed and replayed.
@@ -90,6 +90,7 @@ Code goes in git, and settings live outside it.
 - **How ORS is faked:** `fakeOrs()` in `app.test.ts` uses `mock.method` from Node's test runner to replace `fetch` for one test. Calls to `api.heigit.org` get a canned answer and are recorded, and every other call (the test calling our own app) goes through the real `fetch`. The mock is undone automatically when the test ends. That lets tests check what we *send* ORS (the key, and `[lng, lat]` order) and assert that bad input never reached ORS at all. No library or network needed.
 - **Checked that the tests catch bugs:** skipping the coordinate check made 5 tests fail. Sending `[lat, lng]` instead of `[lng, lat]` made 1 fail. Treating "no route" as an outage made 1 fail.
 - **Saving trips (43 tests in total now):** a 3-place save checks the trimmed title, the stops' order and coordinates, and that each leg joins the right stops with the right piece of the path. Further tests check that a failure halfway rolls everything back, and that an ORS failure, no route, or any of the 15 kinds of bad input save nothing. Removing the transaction failed the rollback test, and cutting legs one point short failed the save test.
+- **Loading trips (49 tests in total now):** a saved trip comes back with its stops and legs in order and without calling ORS. Legs stored out of order still come back in driving order. Unknown IDs and non-UUIDs (including a SQL-injection-style string) get 404. Removing the UUID check failed 3 tests, and removing the `ORDER BY` failed 1.
 - **Test database:** the save tests use a real local Postgres database (`roadtrip_share_test`), not a fake Prisma, so they exercise the real SQL, constraints and transaction. Each test starts by deleting every trip. The test file refuses to run if its database URL mentions Supabase.
 - **Planned:** a faked ORS for `/places` success, and size and rate limits.
 
@@ -106,6 +107,12 @@ With no login, a trip's link is the only thing standing between it and everyone 
 
 **How the unguessable ID works (built)**
 `Trip.id` defaults to Postgres's `gen_random_uuid()`, a version 4 UUID with 122 random bits from a cryptographically secure generator. Guessing a valid one is hopeless: even a billion guesses a second for years wouldn't find one. The database makes the ID, so any way of inserting a trip gets a random one. Rejected: auto-increment numbers (`/trips/1`, `/trips/2`, which anyone can list) and the older `cuid()` (designed to be unique, not to be secret).
+
+**Why the same 404 for a malformed ID and an unknown one**
+`GET /trips/not-a-uuid` and `GET /trips/<random-uuid>` both answer `404 Trip not found.` The format check runs first, so junk never reaches Postgres. Postgres would reject it with an error, which would otherwise surface as a misleading 500. Giving one answer for both also means the API never hints at which IDs exist. Prisma sends the ID as a query parameter, not pasted into the SQL, so an ID like `' OR 1=1 --` couldn't inject SQL anyway. The format check is a second layer, and a test covers it.
+
+**Why the leg query has an ORDER BY**
+SQL returns rows in no guaranteed order unless you ask for one. In testing, Postgres happened to return legs in the order they were saved, so a version without ordering passed every test. We added an explicit `ORDER BY` on the from-stop's position, plus a test that stores legs last-first, which fails without it.
 
 **Why store legs instead of recalculating routes?**
 A Leg stores the road path, distance and time between two stops. Opening a trip, or later copying it with Recreate, reads these rows instead of calling OpenRouteService again. That's faster, uses none of the routing quota, and the trip still shows its route even if ORS is down or its roads data changes. The tradeoff is size: a long leg can be thousands of points of JSON. We store it as `jsonb` because we only ever read it back whole. If we needed queries like "trips that pass through Oregon", we'd use PostGIS geometry columns instead.

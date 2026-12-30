@@ -376,6 +376,87 @@ for (const [description, body, error] of [
   });
 }
 
+// --- GET /trips/:id ---
+
+test("GET /trips/:id returns a saved trip with its stops and legs in order", async (t) => {
+  fakeOrs(t, () => Response.json(ORS_THREE_PLACES));
+  const { id } = await (await postTrip(SEATTLE_PORTLAND_EUGENE)).json();
+
+  // Loading must not call ORS: the route was stored when the trip was saved.
+  const calls = fakeOrs(t, () => Response.json(ORS_THREE_PLACES));
+  const response = await fetch(`${baseUrl}/trips/${id}`);
+
+  assert.equal(response.status, 200);
+  const trip = await response.json();
+  assert.equal(trip.id, id);
+  assert.equal(trip.title, "Seattle to Eugene");
+  assert.ok(!Number.isNaN(Date.parse(trip.createdAt)), "createdAt is a date");
+  assert.deepEqual(trip.stops, [
+    { position: 0, name: "Seattle, WA, USA", ...SEATTLE },
+    { position: 1, name: "Portland, OR, USA", ...PORTLAND },
+    { position: 2, name: "Eugene, OR, USA", lat: 44.05, lng: -123.09 },
+  ]);
+  assert.deepEqual(trip.legs, [
+    {
+      fromPosition: 0,
+      toPosition: 1,
+      distance: 280000,
+      duration: 10800,
+      geometry: { type: "LineString", coordinates: [[-122.33, 47.67], [-122.5, 46.5], [-122.68, 45.52]] },
+    },
+    {
+      fromPosition: 1,
+      toPosition: 2,
+      distance: 180000,
+      duration: 6200,
+      geometry: { type: "LineString", coordinates: [[-122.68, 45.52], [-122.9, 44.8], [-123.09, 44.05]] },
+    },
+  ]);
+  assert.equal(calls.length, 0, "loading a trip never calls ORS");
+});
+
+test("GET /trips/:id returns legs in driving order even if they were stored in another order", async () => {
+  // Written straight to the database, last leg first, so the API can't rely on insertion order.
+  const line = { type: "LineString", coordinates: [] };
+  const trip = await prisma.trip.create({
+    data: {
+      title: "Out of order",
+      stops: { create: [0, 1, 2].map((position) => ({ position, name: `Stop ${position}`, lat: 0, lng: 0 })) },
+    },
+    include: { stops: { orderBy: { position: "asc" } } },
+  });
+  const [a, b, c] = trip.stops;
+  await prisma.leg.create({ data: { tripId: trip.id, fromStopId: b.id, toStopId: c.id, distance: 2, duration: 2, geometry: line } });
+  await prisma.leg.create({ data: { tripId: trip.id, fromStopId: a.id, toStopId: b.id, distance: 1, duration: 1, geometry: line } });
+
+  const { legs } = await (await fetch(`${baseUrl}/trips/${trip.id}`)).json();
+
+  assert.deepEqual(
+    legs.map((leg: { fromPosition: number; toPosition: number }) => [leg.fromPosition, leg.toPosition]),
+    [
+      [0, 1],
+      [1, 2],
+    ],
+  );
+});
+
+test("GET /trips/:id answers 404 for an ID that doesn't exist", async () => {
+  const response = await fetch(`${baseUrl}/trips/${crypto.randomUUID()}`);
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "Trip not found." });
+});
+
+// Postgres would reject these with an error (a 500), so a 404 proves they're caught first.
+for (const id of ["not-a-uuid", "1", "' OR 1=1 --"]) {
+  test(`GET /trips/:id answers 404 for an ID that isn't a UUID: ${id}`, async () => {
+    const response = await fetch(`${baseUrl}/trips/${encodeURIComponent(id)}`);
+
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "Trip not found." });
+  });
+}
+
 test("the API refuses to start without WEB_ORIGIN", async () => {
   const env = { ...process.env };
   delete env.WEB_ORIGIN;
