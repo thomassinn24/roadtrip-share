@@ -53,6 +53,12 @@ const orsRateLimit = rateLimit({ ...rateLimitOptions, limit: 30 });
 // Express's default is 100 KB.
 app.use(express.json({ limit: "10kb" }));
 
+// TEMPORARY (task 30): shows which address the API sees for the caller, to find the right
+// "trust proxy" number on Render. Remove once that's set.
+app.get("/debug/ip", (req, res) => {
+  res.json({ ip: req.ip, forwardedFor: req.get("x-forwarded-for") ?? null });
+});
+
 // Lets us (and Render) check that the server is running.
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
