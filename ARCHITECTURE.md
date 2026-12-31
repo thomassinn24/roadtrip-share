@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-30, after task 27.
+Last updated: 2026-12-31, after task 28.
 
 ## The pieces
 
@@ -91,6 +91,7 @@ Code goes in git, and settings live outside it.
 - **Checked that the tests catch bugs:** skipping the coordinate check made 5 tests fail. Sending `[lat, lng]` instead of `[lng, lat]` made 1 fail. Treating "no route" as an outage made 1 fail.
 - **Saving trips (43 tests in total now):** a 3-place save checks the trimmed title, the stops' order and coordinates, and that each leg joins the right stops with the right piece of the path. Further tests check that a failure halfway rolls everything back, and that an ORS failure, no route, or any of the 15 kinds of bad input save nothing. Removing the transaction failed the rollback test, and cutting legs one point short failed the save test.
 - **Loading trips (49 tests in total now):** a saved trip comes back with its stops and legs in order and without calling ORS. Legs stored out of order still come back in driving order. Unknown IDs and non-UUIDs (including a SQL-injection-style string) get 404. Removing the UUID check failed 3 tests, and removing the `ORDER BY` failed 1.
+- **Request size and format (53 tests in total now):** the biggest valid trip gets through, a body over 10 KB gets 413 on `/route` and `/trips` without calling ORS, and invalid JSON gets a JSON 400. Going back to the default limit failed 2 tests, and removing the error handler failed 3.
 - **Test database:** the save tests use a real local Postgres database (`roadtrip_share_test`), not a fake Prisma, so they exercise the real SQL, constraints and transaction. Each test starts by deleting every trip. The test file refuses to run if its database URL mentions Supabase.
 - **Planned:** a faked ORS for `/places` success, and size and rate limits.
 
@@ -145,6 +146,9 @@ Requests don't always finish in the order they were sent. If the user adds a sto
 
 **Why the browser never talks to the database directly**
 Supabase can generate a REST API for every table (its "Data API"), which the browser could call with a public key. We turned it off when creating the project, so the only way to reach the data is through our Express API, where validation and rate limits live. Row-level security is still turned on for every table, as a second layer: if the Data API were ever switched back on, or a public key leaked, RLS would still block reads and writes. Prisma connects as the table owner, which Postgres lets bypass RLS, so RLS doesn't get in our API's way.
+
+**Request size limit (built)**
+`express.json({ limit: "10kb" })` refuses bodies over 10 KB with `413 Request is too large.` before reading them into memory or parsing them. The biggest valid request, a trip with 25 places with 200-character names, is about 7 KB, and a test checks it still gets through. Without a limit (Express's default is 100 KB), anyone could make the server read and parse large bodies over and over, using memory and CPU for nothing. A final error handler, Express's 4-argument middleware, turns the body parser's errors into the same `{ error }` JSON as everything else. Express's default would be an HTML page: 413 for too large, and 400 for a body that isn't valid JSON.
 
 **What would change at scale**
 - Split MapLibre into its own bundle that loads after the page appears (it's most of the 1.2 MB bundle), or host our own map tiles instead of relying on OpenFreeMap's free servers.

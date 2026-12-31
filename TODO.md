@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–27 done; both apps are live. Next is task 28 (limit request body size).**
+Status: **plan approved 2026-12-23. Tasks 1–28 done; both apps are live. Next is task 29 (rate limiting).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -58,7 +58,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 27. Web: a page that opens a saved trip from its link. (Vercel needs a rewrite so `/trips/<id>` serves the app instead of a 404.)
 
 ### Protect the API and ship
-- [ ] 28. Limit request body size, with a test that an oversized request is rejected.
+- [x] 28. Limit request body size, with a test that an oversized request is rejected.
 - [ ] 29. Add rate limiting (ask before adding a library), with a test that too many requests are rejected.
 - [ ] 30. Check the ORS key and database URL are set on Render (the database URL had to be added early, with task 24), redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity.
 
@@ -79,4 +79,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 28: limit the size of request bodies the API accepts, with a test that an oversized request is rejected. After task 27 is pushed, also open a saved trip's link directly on the live site to check the Vercel rewrite.
+Task 29: rate-limit the API (ask before adding a library), with a test that requests over the limit get 429. After task 27 is pushed, also open a saved trip's link directly on the live site to check the Vercel rewrite.

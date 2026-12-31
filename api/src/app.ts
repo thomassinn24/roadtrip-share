@@ -1,5 +1,5 @@
 import cors from "cors";
-import express from "express";
+import express, { type ErrorRequestHandler } from "express";
 import { createPrisma } from "./db.js";
 import { getDrivingRoute, NoRouteError, searchPlaces, type Point, type Route } from "./ors.js";
 import { loadTrip, saveTrip, type TripInput } from "./trips.js";
@@ -25,7 +25,10 @@ export const app = express();
 app.use(cors({ origin: webOrigin }));
 
 // Turns JSON request bodies into req.body. Without it, req.body is undefined.
-app.use(express.json());
+// The biggest valid request (a trip with 25 places, each with a 200-character name) is about 7 KB,
+// so 10 KB leaves room while stopping anyone from making the server read and parse megabytes.
+// Express's default is 100 KB.
+app.use(express.json({ limit: "10kb" }));
 
 // Lets us (and Render) check that the server is running.
 app.get("/health", (_req, res) => {
@@ -186,3 +189,21 @@ app.get("/trips/:id", async (req, res) => {
     res.status(500).json({ error: "Couldn't load the trip. Please try again." });
   }
 });
+
+// Express calls this when something throws before or inside a route. express.json() throws for a
+// body that's too big or isn't valid JSON, and by default Express answers those with an HTML page.
+// This keeps every answer in the same { error } JSON shape the web app expects.
+// Express knows this is an error handler because it takes 4 arguments, so it must come last.
+const handleErrors: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error?.type === "entity.too.large") {
+    res.status(413).json({ error: "Request is too large." });
+    return;
+  }
+  if (error?.type === "entity.parse.failed") {
+    res.status(400).json({ error: "Request body must be valid JSON." });
+    return;
+  }
+  console.error(error);
+  res.status(500).json({ error: "Something went wrong. Please try again." });
+};
+app.use(handleErrors);

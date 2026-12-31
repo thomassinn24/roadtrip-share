@@ -1,5 +1,18 @@
 # Decisions
 
+## 10 KB request body limit, with JSON error answers
+- **How this was decided:** Claude picked the number (2026-12-31, task 28).
+- **Chose:**
+  - `express.json({ limit: "10kb" })`.
+  - A final Express error handler that answers 413 for too large, 400 for invalid JSON, and 500 for anything else, all in `{ error }` JSON.
+- **Rejected:**
+  - **Express's default of 100 KB,** about 14 times the largest valid request.
+  - **A separate limit per route.** One limit covers both routes, since both bodies are small.
+- **Why:** the limit is a cheap first defense against requests built to waste memory and CPU, and the API refuses them before parsing. Keeping every error in one JSON shape means the web app's `ApiError` handling works for these too.
+- **Downside:**
+  - The limit has to grow if bodies grow, for example notes per stop after the MVP. A test with the biggest valid trip will fail first and flag it.
+  - It doesn't limit how *many* requests arrive. That's rate limiting (task 29).
+
 ## Read the trip ID from the address, with no routing library
 - **How this was decided:** Claude proposed this and I approved it (2026-12-30, task 27).
 - **Chose:** `main.tsx` checks the address once and shows either the saved trip page or the planner. A rewrite in `web/vercel.json` serves the app at `/trips/<id>`.

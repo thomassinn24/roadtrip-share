@@ -457,6 +457,52 @@ for (const id of ["not-a-uuid", "1", "' OR 1=1 --"]) {
   });
 }
 
+// --- Request size and format ---
+
+test("a trip of the biggest valid size gets through the body size limit", async (t) => {
+  // 25 places with 200-character names and a 100-character title: the largest input validation allows.
+  // ORS is faked to fail, so a 502 shows the body was read and validated without saving anything.
+  const calls = fakeOrs(t, () => Response.json({ error: "Internal error" }, { status: 500 }));
+  t.mock.method(console, "error", () => {});
+  const biggest = {
+    title: "t".repeat(100),
+    places: Array.from({ length: 25 }, (_, index) => ({ name: "n".repeat(200), lat: 45 + index / 100, lng: -122 })),
+  };
+  assert.ok(JSON.stringify(biggest).length > 5000, "the test body should be realistically large");
+
+  const response = await postTrip(biggest);
+
+  assert.equal(response.status, 502);
+  assert.equal(calls.length, 1);
+});
+
+for (const path of ["/route", "/trips"]) {
+  test(`POST ${path} answers 413 for a body over 10 KB, without calling ORS`, async (t) => {
+    const calls = fakeOrs(t, () => Response.json(ORS_ROUTE));
+
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Trip", padding: "x".repeat(11 * 1024) }),
+    });
+
+    assert.equal(response.status, 413);
+    assert.deepEqual(await response.json(), { error: "Request is too large." });
+    assert.equal(calls.length, 0);
+  });
+}
+
+test("POST /trips answers 400 in JSON for a body that isn't valid JSON", async () => {
+  const response = await fetch(`${baseUrl}/trips`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: '{"title": "Trip",',
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "Request body must be valid JSON." });
+});
+
 test("the API refuses to start without WEB_ORIGIN", async () => {
   const env = { ...process.env };
   delete env.WEB_ORIGIN;
