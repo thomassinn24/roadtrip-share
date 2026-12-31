@@ -86,10 +86,18 @@ function fakeOrs(t: TestContext, reply: () => Response | Promise<Response>) {
   return calls;
 }
 
+// The API rate-limits by IP address, and trusts the X-Forwarded-For header (Render's proxy sets it).
+// Giving each request its own address keeps tests from using up each other's limits.
+let ipCounter = 0;
+function freshIp() {
+  ipCounter += 1;
+  return `10.0.${Math.floor(ipCounter / 256)}.${ipCounter % 256}`;
+}
+
 function postRoute(body?: unknown) {
   return fetch(`${baseUrl}/route`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Forwarded-For": freshIp() },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -213,7 +221,7 @@ for (const [description, body] of [
 function postTrip(body?: unknown) {
   return fetch(`${baseUrl}/trips`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Forwarded-For": freshIp() },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -501,6 +509,49 @@ test("POST /trips answers 400 in JSON for a body that isn't valid JSON", async (
 
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: "Request body must be valid JSON." });
+});
+
+// --- Rate limits ---
+
+function requestFrom(ip: string, path: string) {
+  // An empty body fails validation, so these requests never reach ORS but still count.
+  const init = path === "/places" ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" };
+  return fetch(`${baseUrl}${path}`, { ...init, headers: { ...init.headers, "X-Forwarded-For": ip } });
+}
+
+test("routes that call ORS allow 30 requests a minute per IP, then answer 429", async () => {
+  const ip = freshIp();
+  for (let i = 0; i < 30; i++) {
+    assert.equal((await requestFrom(ip, "/route")).status, 400, `request ${i + 1} is within the limit`);
+  }
+
+  const response = await requestFrom(ip, "/route");
+
+  assert.equal(response.status, 429);
+  assert.deepEqual(await response.json(), { error: "Too many requests. Please wait a minute and try again." });
+  assert.ok(response.headers.get("ratelimit"), "tells the client when the limit resets");
+});
+
+test("the ORS limit is shared by search, routing and saving, and doesn't affect other IPs", async () => {
+  const ip = freshIp();
+  for (let i = 0; i < 10; i++) await requestFrom(ip, "/places");
+  for (let i = 0; i < 10; i++) await requestFrom(ip, "/route");
+  for (let i = 0; i < 10; i++) await requestFrom(ip, "/trips");
+
+  assert.equal((await requestFrom(ip, "/places")).status, 429);
+  assert.equal((await requestFrom(ip, "/trips")).status, 429);
+  assert.equal((await requestFrom(freshIp(), "/places")).status, 400, "another IP still gets through");
+});
+
+test("every route allows 120 requests a minute per IP", async () => {
+  const ip = freshIp();
+  for (let i = 0; i < 120; i++) {
+    await fetch(`${baseUrl}/health`, { headers: { "X-Forwarded-For": ip } });
+  }
+
+  const response = await fetch(`${baseUrl}/health`, { headers: { "X-Forwarded-For": ip } });
+
+  assert.equal(response.status, 429);
 });
 
 test("the API refuses to start without WEB_ORIGIN", async () => {

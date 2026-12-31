@@ -1,5 +1,6 @@
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
+import { rateLimit } from "express-rate-limit";
 import { createPrisma } from "./db.js";
 import { getDrivingRoute, NoRouteError, searchPlaces, type Point, type Route } from "./ors.js";
 import { loadTrip, saveTrip, type TripInput } from "./trips.js";
@@ -21,8 +22,30 @@ export const prisma = createPrisma(requireEnv("DATABASE_URL"));
 
 export const app = express();
 
+// On Render, every request reaches us through one proxy, so the socket address is the proxy's,
+// shared by all users. "Trust 1 proxy" makes req.ip the address that proxy saw (the last entry
+// of the X-Forwarded-For header). Without it, rate limits would lump every user together.
+app.set("trust proxy", 1);
+
 // Browsers block other origins from reading our responses unless we allow them.
 app.use(cors({ origin: webOrigin }));
+
+// Limits are per IP address, per minute. Counts live in this server's memory (see DECISIONS.md).
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const rateLimitOptions = {
+  windowMs: RATE_LIMIT_WINDOW_MS,
+  // Tells clients their limit and when it resets (RateLimit headers), so they can back off.
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many requests. Please wait a minute and try again." },
+} as const;
+
+// Every request, so even cheap ones can't be used to flood the server.
+app.use(rateLimit({ ...rateLimitOptions, limit: 120 }));
+
+// Routes that call OpenRouteService share a stricter limit, because each request spends our
+// ORS quota. Planning a trip takes a handful of searches and routes, far below this.
+const orsRateLimit = rateLimit({ ...rateLimitOptions, limit: 30 });
 
 // Turns JSON request bodies into req.body. Without it, req.body is undefined.
 // The biggest valid request (a trip with 25 places, each with a 200-character name) is about 7 KB,
@@ -37,7 +60,7 @@ app.get("/health", (_req, res) => {
 
 const MAX_PLACE_QUERY_LENGTH = 100;
 
-app.get("/places", async (req, res) => {
+app.get("/places", orsRateLimit, async (req, res) => {
   const query = req.query.q;
 
   // Reject bad input before calling ORS, so it can't use up our quota.
@@ -70,7 +93,7 @@ function isValidPoint(value: unknown): value is Point {
   );
 }
 
-app.post("/route", async (req, res) => {
+app.post("/route", orsRateLimit, async (req, res) => {
   // req.body is undefined when the request has no JSON body.
   const points: unknown = req.body?.points;
 
@@ -133,7 +156,7 @@ function parseTripInput(body: unknown): TripInput | string {
   };
 }
 
-app.post("/trips", async (req, res) => {
+app.post("/trips", orsRateLimit, async (req, res) => {
   const trip = parseTripInput(req.body);
   if (typeof trip === "string") {
     res.status(400).json({ error: trip });

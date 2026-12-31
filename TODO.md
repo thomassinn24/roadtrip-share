@@ -1,6 +1,6 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–28 done; both apps are live. Next is task 29 (rate limiting).**
+Status: **plan approved 2026-12-23. Tasks 1–29 done; both apps are live. Next is task 30 (live run-through), the last MVP task.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -59,8 +59,8 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 
 ### Protect the API and ship
 - [x] 28. Limit request body size, with a test that an oversized request is rejected.
-- [ ] 29. Add rate limiting (ask before adding a library), with a test that too many requests are rejected.
-- [ ] 30. Check the ORS key and database URL are set on Render (the database URL had to be added early, with task 24), redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity.
+- [x] 29. Add rate limiting (ask before adding a library), with a test that too many requests are rejected.
+- [ ] 30. Check the ORS key and database URL are set on Render (the database URL had to be added early, with task 24), redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity. Check rate limiting works per user behind Render's proxy (`trust proxy` set to 1), and that a saved trip's link opens directly on Vercel.
 
 ## Backlog (not until the MVP is deployed)
 - Login, users and ownership checks
@@ -79,4 +79,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 29: rate-limit the API (ask before adding a library), with a test that requests over the limit get 429. After task 27 is pushed, also open a saved trip's link directly on the live site to check the Vercel rewrite.
+Task 30: confirm the Render settings, push, then run the whole flow on the live site together: search, pick places, see the route, save, open the link in a new tab. Also check the rate limit behind Render's proxy and the README note about Supabase pausing.

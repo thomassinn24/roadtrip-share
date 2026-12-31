@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-31, after task 28.
+Last updated: 2026-12-31, after task 29.
 
 ## The pieces
 
@@ -93,7 +93,8 @@ Code goes in git, and settings live outside it.
 - **Loading trips (49 tests in total now):** a saved trip comes back with its stops and legs in order and without calling ORS. Legs stored out of order still come back in driving order. Unknown IDs and non-UUIDs (including a SQL-injection-style string) get 404. Removing the UUID check failed 3 tests, and removing the `ORDER BY` failed 1.
 - **Request size and format (53 tests in total now):** the biggest valid trip gets through, a body over 10 KB gets 413 on `/route` and `/trips` without calling ORS, and invalid JSON gets a JSON 400. Going back to the default limit failed 2 tests, and removing the error handler failed 3.
 - **Test database:** the save tests use a real local Postgres database (`roadtrip_share_test`), not a fake Prisma, so they exercise the real SQL, constraints and transaction. Each test starts by deleting every trip. The test file refuses to run if its database URL mentions Supabase.
-- **Planned:** a faked ORS for `/places` success, and size and rate limits.
+- **Rate limits (56 tests in total now):** the 31st request a minute to an ORS route gets 429 with RateLimit headers, the ORS limit is shared across search, routing and saving, another IP isn't affected, and the 121st request a minute to any route gets 429. Tests give each request its own `X-Forwarded-For` address so they don't use up each other's limits. Removing the limit from `/route` failed 2 tests, and not trusting the proxy failed 14, because every request then looked like one user.
+- **Planned:** a faked ORS for `/places` success.
 
 ## Interview deep-dive points
 
@@ -149,6 +150,13 @@ Supabase can generate a REST API for every table (its "Data API"), which the bro
 
 **Request size limit (built)**
 `express.json({ limit: "10kb" })` refuses bodies over 10 KB with `413 Request is too large.` before reading them into memory or parsing them. The biggest valid request, a trip with 25 places with 200-character names, is about 7 KB, and a test checks it still gets through. Without a limit (Express's default is 100 KB), anyone could make the server read and parse large bodies over and over, using memory and CPU for nothing. A final error handler, Express's 4-argument middleware, turns the body parser's errors into the same `{ error }` JSON as everything else. Express's default would be an HTML page: 413 for too large, and 400 for a body that isn't valid JSON.
+
+**Rate limiting (built)**
+`express-rate-limit` counts requests per IP address per minute. Every route allows 120. The three routes that call OpenRouteService (`/places`, `/route`, `POST /trips`) share a stricter 30, because each of those spends our ORS quota, while planning a real trip takes only a handful. Over the limit, the answer is `429 Too many requests` with `RateLimit` headers saying when to retry. The limiter runs before validation, so even bad requests count.
+
+The subtle part is **which IP**. On Render, every request reaches the API through Render's proxy, so the connection's address is the proxy's, the same for everyone. `app.set("trust proxy", 1)` tells Express to take the client's address from the last entry of the `X-Forwarded-For` header, which the proxy adds. Trusting too few proxies lumps every user into one bucket, so one busy user would block everyone. Trusting too many lets clients fake their address by sending their own header, and dodge the limit. The right number depends on the host, so it has to be checked on the live site (task 30).
+
+Limits stop one client from burning through the quota. They don't protect the *daily* ORS quota from many clients at once. That would need a global limit, or caching of repeated searches and routes.
 
 **What would change at scale**
 - Split MapLibre into its own bundle that loads after the page appears (it's most of the 1.2 MB bundle), or host our own map tiles instead of relying on OpenFreeMap's free servers.

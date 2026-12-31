@@ -1,5 +1,23 @@
 # Decisions
 
+## Rate limiting with express-rate-limit, per IP, in memory
+- **How this was decided:** I approved adding `express-rate-limit`. Claude picked the limits and setup (2026-12-31, task 29).
+- **Chose:**
+  - `express-rate-limit` 8.7.6.
+  - 120 requests a minute per IP on every route, plus a shared 30 a minute for the routes that call OpenRouteService.
+  - Counts kept in the server's memory.
+  - `app.set("trust proxy", 1)` for Render's proxy.
+- **Rejected:**
+  - **Writing a limiter by hand.** Short, but easy to get wrong: windows, headers, IPv6 addresses.
+  - **A Redis-backed store.** A new service to run, and only needed with more than one API server.
+  - **Per-route limits for each ORS route.** One shared ORS limit matches what we're protecting: one quota.
+- **Why:** it's the standard, maintained library, with only 2 small dependencies. In-memory counting is correct while there's one server. Trusting exactly one proxy matches Render's setup, so each user gets their own limit.
+- **Downside:**
+  - Counts reset whenever the server restarts (Render's free plan sleeps and wakes often), and wouldn't be shared if we ran several servers.
+  - Users behind one shared address (a school or office network) share a limit.
+  - The `trust proxy` number must match Render's real setup. It's checked on the live site in task 30.
+  - Per-IP limits don't protect the daily ORS quota from many clients at once.
+
 ## 10 KB request body limit, with JSON error answers
 - **How this was decided:** Claude picked the number (2026-12-31, task 28).
 - **Chose:**
