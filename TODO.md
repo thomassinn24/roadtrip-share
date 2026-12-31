@@ -1,20 +1,20 @@
 # TODO
 
-Status: **plan approved 2026-12-23. Tasks 1–29 done; both apps are live. Next is task 30 (live run-through), the last MVP task.**
+Status: **MVP done and live (2026-12-31). All 30 tasks are complete, and every item below was checked on the live site. Next: pick what to build from the Backlog.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
 
 The MVP is done when all of these are true:
-- [ ] On the live Vercel site, I can search for a start and an end and add stops in between.
-- [ ] The map shows the stops and the driving route between them.
-- [ ] If routing fails, I see a clear error instead of a broken page.
-- [ ] Clicking Save stores the trip, its stops and its route in the database.
-- [ ] Opening the saved trip's link shows it again, which proves the save worked.
-- [ ] Trip IDs are random and unguessable, because the link is the only thing protecting a trip.
-- [ ] API input is validated, requests have size limits and rate limits, the OpenRouteService key stays on the API, and RLS is on for every table.
-- [ ] Tests cover saving a trip and rejecting bad input, and they pass.
-- [ ] ARCHITECTURE.md explains how every part works and why, well enough to answer deep-dive interview questions.
+- [x] On the live Vercel site, I can search for a start and an end and add stops in between.
+- [x] The map shows the stops and the driving route between them.
+- [x] If routing fails, I see a clear error instead of a broken page.
+- [x] Clicking Save stores the trip, its stops and its route in the database.
+- [x] Opening the saved trip's link shows it again, which proves the save worked.
+- [x] Trip IDs are random and unguessable, because the link is the only thing protecting a trip.
+- [x] API input is validated, requests have size limits and rate limits, the OpenRouteService key stays on the API, and RLS is on for every table.
+- [x] Tests cover saving a trip and rejecting bad input, and they pass.
+- [x] ARCHITECTURE.md explains how every part works and why, well enough to answer deep-dive interview questions.
 
 There's no login in the MVP. A saved trip can be viewed by anyone with its link, and it can't be edited after saving. Since there's no edit endpoint, nobody can change someone else's trip.
 
@@ -60,7 +60,7 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 ### Protect the API and ship
 - [x] 28. Limit request body size, with a test that an oversized request is rejected.
 - [x] 29. Add rate limiting (ask before adding a library), with a test that too many requests are rejected.
-- [ ] 30. Check the ORS key and database URL are set on Render (the database URL had to be added early, with task 24), redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity. Check rate limiting works per user behind Render's proxy (`trust proxy` set to 1), and that a saved trip's link opens directly on Vercel.
+- [x] 30. Check the ORS key and database URL are set on Render (the database URL had to be added early, with task 24), redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity. Check rate limiting works per user behind Render's proxy (`trust proxy` set to 1), and that a saved trip's link opens directly on Vercel.
 
 ## Backlog (not until the MVP is deployed)
 - Login, users and ownership checks
@@ -79,4 +79,4 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 30: confirm the Render settings, push, then run the whole flow on the live site together: search, pick places, see the route, save, open the link in a new tab. Also check the rate limit behind Render's proxy and the README note about Supabase pausing.
+The MVP is finished. Choose the next feature from the Backlog. The project brief's build order puts login next, then the editor's remove and reorder, publishing and Explore, then Recreate (the most important feature). Plan it as small tasks first, the same way as the MVP.
