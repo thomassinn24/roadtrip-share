@@ -6,16 +6,16 @@
   - `express-rate-limit` 8.7.6.
   - 120 requests a minute per IP on every route, plus a shared 30 a minute for the routes that call OpenRouteService.
   - Counts kept in the server's memory.
-  - `app.set("trust proxy", 1)` for Render's proxy.
+  - `app.set("trust proxy", 3)` for Render's proxies. It started as 1 and was corrected to 3 after measuring on the live site in task 30.
 - **Rejected:**
   - **Writing a limiter by hand.** Short, but easy to get wrong: windows, headers, IPv6 addresses.
   - **A Redis-backed store.** A new service to run, and only needed with more than one API server.
   - **Per-route limits for each ORS route.** One shared ORS limit matches what we're protecting: one quota.
-- **Why:** it's the standard, maintained library, with only 2 small dependencies. In-memory counting is correct while there's one server. Trusting exactly one proxy matches Render's setup, so each user gets their own limit.
+- **Why:** it's the standard, maintained library, with only 2 small dependencies. In-memory counting is correct while there's one server. Trusting exactly Render's 3 proxies means each visitor gets their own limit, and nobody can fake an address to dodge it.
 - **Downside:**
   - Counts reset whenever the server restarts (Render's free plan sleeps and wakes often), and wouldn't be shared if we ran several servers.
   - Users behind one shared address (a school or office network) share a limit.
-  - The `trust proxy` number must match Render's real setup. It's checked on the live site in task 30.
+  - The `trust proxy` number is tied to Render's current proxy chain. If Render changes it, limits silently go wrong. The way to check is in ARCHITECTURE.md (compare the `pk` in the `RateLimit-Policy` header with a hash of your own address).
   - Per-IP limits don't protect the daily ORS quota from many clients at once.
 
 ## 10 KB request body limit, with JSON error answers

@@ -543,6 +543,18 @@ test("the ORS limit is shared by search, routing and saving, and doesn't affect 
   assert.equal((await requestFrom(freshIp(), "/places")).status, 400, "another IP still gets through");
 });
 
+test("a visitor can't dodge the limit by sending a fake address in front of Render's chain", async () => {
+  // Render's proxies add 3 entries: "<visitor>, <proxy>, <proxy>". A visitor can send their own
+  // X-Forwarded-For first, which puts extra (fake) entries in front. The API must still use <visitor>.
+  const visitor = freshIp();
+  const fromVisitor = (fake: string) =>
+    fetch(`${baseUrl}/places`, { headers: { "X-Forwarded-For": `${fake}, ${visitor}, 10.200.0.1, 10.200.0.2` } });
+
+  for (let i = 0; i < 30; i++) await fromVisitor(`203.0.113.${i}`);
+
+  assert.equal((await fromVisitor("198.51.100.99")).status, 429, "a new fake address doesn't reset the limit");
+});
+
 test("every route allows 120 requests a minute per IP", async () => {
   const ip = freshIp();
   for (let i = 0; i < 120; i++) {

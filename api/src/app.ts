@@ -22,10 +22,12 @@ export const prisma = createPrisma(requireEnv("DATABASE_URL"));
 
 export const app = express();
 
-// On Render, every request reaches us through one proxy, so the socket address is the proxy's,
-// shared by all users. "Trust 1 proxy" makes req.ip the address that proxy saw (the last entry
-// of the X-Forwarded-For header). Without it, rate limits would lump every user together.
-app.set("trust proxy", 1);
+// On Render, every request reaches us through 3 proxies, each adding the address it saw to the
+// X-Forwarded-For header, so the connection's own address is a proxy's, shared by all users.
+// "Trust 3 proxies" makes req.ip the address the first of them saw: the real visitor.
+// Measured on the live site (task 30): with 1, the limiter saw a Render proxy instead of the visitor.
+// Too few lumps users together; too many would let visitors fake their address and dodge limits.
+app.set("trust proxy", 3);
 
 // Browsers block other origins from reading our responses unless we allow them.
 app.use(cors({ origin: webOrigin }));
@@ -52,12 +54,6 @@ const orsRateLimit = rateLimit({ ...rateLimitOptions, limit: 30 });
 // so 10 KB leaves room while stopping anyone from making the server read and parse megabytes.
 // Express's default is 100 KB.
 app.use(express.json({ limit: "10kb" }));
-
-// TEMPORARY (task 30): shows which address the API sees for the caller, to find the right
-// "trust proxy" number on Render. Remove once that's set.
-app.get("/debug/ip", (req, res) => {
-  res.json({ ip: req.ip, forwardedFor: req.get("x-forwarded-for") ?? null });
-});
 
 // Lets us (and Render) check that the server is running.
 app.get("/health", (_req, res) => {

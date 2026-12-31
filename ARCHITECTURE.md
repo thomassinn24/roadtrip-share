@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-31, after task 29.
+Last updated: 2026-12-31, during task 30.
 
 ## The pieces
 
@@ -154,7 +154,9 @@ Supabase can generate a REST API for every table (its "Data API"), which the bro
 **Rate limiting (built)**
 `express-rate-limit` counts requests per IP address per minute. Every route allows 120. The three routes that call OpenRouteService (`/places`, `/route`, `POST /trips`) share a stricter 30, because each of those spends our ORS quota, while planning a real trip takes only a handful. Over the limit, the answer is `429 Too many requests` with `RateLimit` headers saying when to retry. The limiter runs before validation, so even bad requests count.
 
-The subtle part is **which IP**. On Render, every request reaches the API through Render's proxy, so the connection's address is the proxy's, the same for everyone. `app.set("trust proxy", 1)` tells Express to take the client's address from the last entry of the `X-Forwarded-For` header, which the proxy adds. Trusting too few proxies lumps every user into one bucket, so one busy user would block everyone. Trusting too many lets clients fake their address by sending their own header, and dodge the limit. The right number depends on the host, so it has to be checked on the live site (task 30).
+The subtle part is **which IP**. On Render, every request reaches the API through a chain of proxies, so the connection's address is a proxy's, the same for everyone. Each proxy appends the address it saw to the `X-Forwarded-For` header, and `app.set("trust proxy", N)` tells Express how many of those entries to skip from the right. Trusting too few proxies lumps every user into one bucket, so one busy user would block everyone. Trusting too many lets clients fake their address by sending their own header, and dodge the limit.
+
+**We got this wrong at first, and found it by measuring.** Task 29 assumed one proxy. On the live site, the limiter's partition key (the `pk` in its `RateLimit-Policy` header, a hash of the address it counts) didn't match a hash of our real public address. A temporary `/debug/ip` route showed Render's `X-Forwarded-For` has **3 entries**, with the visitor first. With `trust proxy 1`, the API had been limiting a Render proxy's address. It's now `3`, the debug route is gone, and a test copies Render's chain with a fake address in front, checking the limit can't be dodged. That test fails if the number is too high.
 
 Limits stop one client from burning through the quota. They don't protect the *daily* ORS quota from many clients at once. That would need a global limit, or caching of repeated searches and routes.
 

@@ -57,5 +57,12 @@ Every push to `main` redeploys both apps.
 
 | App | Host | Settings |
 |---|---|---|
-| api | Render, root directory `api` | `WEB_ORIGIN` = the web app's address, with no slash at the end |
+| api | Render, root directory `api` | `WEB_ORIGIN` = the web app's address, with no slash at the end. `ORS_API_KEY` and `DATABASE_URL` (secrets, same as in `api/.env`) |
 | web | Vercel, root directory `web` | `VITE_API_URL` = the API's address, with no slash at the end |
+
+New database migrations are applied from a laptop with `npx prisma migrate dev` (there's one Supabase database for now).
+
+**Free plan limits to know before a demo:**
+- **Render** puts the API to sleep after about 15 minutes with no traffic. The first request after that takes up to a minute.
+- **Supabase** pauses free projects after 7 days with no activity. Saving and opening trips then fails until the project is restored from the Supabase dashboard.
+- **OpenRouteService** refuses routes longer than 6,000 km on the free plan.
