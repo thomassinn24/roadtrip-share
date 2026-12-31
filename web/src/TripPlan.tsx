@@ -6,7 +6,7 @@ type Props = { start: Place | null; stops: Place[]; end: Place | null };
 export default function TripPlan({ start, stops, end }: Props) {
   return (
     <section className="trip">
-      <h2>Your trip</h2>
+      <h2>Trip plan</h2>
       <ol>
         <li>
           <strong>Start:</strong> {start?.name ?? "not set"}

@@ -5,7 +5,7 @@ Plan a road trip: enter a start and an end, add stops, see the driving route on 
 - **Live site:** https://roadtrip-share.vercel.app
 - **Live API:** https://roadtrip-share.onrender.com/health
 
-**Status:** in progress. Both apps are deployed. You can search for places, pick a start, stops and an end, and see the driving route on a map with its distance and time. Saving trips is in progress (see [TODO.md](TODO.md)).
+**Status:** in progress. Both apps are deployed. You can search for places, pick a start, stops and an end, and see the driving route on a map with its distance and time. You can also save a trip and open it again from its link. What's left is in [TODO.md](TODO.md).
 
 ## Stack
 - **web/**: React, TypeScript and Vite, hosted on Vercel

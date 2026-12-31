@@ -1,5 +1,12 @@
 # Decisions
 
+## Read the trip ID from the address, with no routing library
+- **How this was decided:** Claude proposed this and I approved it (2026-12-30, task 27).
+- **Chose:** `main.tsx` checks the address once and shows either the saved trip page or the planner. A rewrite in `web/vercel.json` serves the app at `/trips/<id>`.
+- **Rejected:** a routing library such as React Router.
+- **Why:** the app has only two pages, so a library would be a dependency we don't need yet.
+- **Downside:** moving between pages reloads the whole app, and an unknown address shows the planner instead of a "not found" page. If login, Explore and editing add more pages, a routing library will probably be worth it.
+
 ## A separate Express API between the browser and Supabase
 - **How this was decided:** I inherited this choice from the project brief rather than choosing it myself. I learned the reasons afterward (2026-12-23).
 - **Chose:** the browser talks only to our Express API, and only the API talks to OpenRouteService and the database.

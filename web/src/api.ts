@@ -59,3 +59,36 @@ export async function saveTrip(title: string, places: Place[]): Promise<string> 
   const { id } = (await response.json()) as { id: string };
   return id;
 }
+
+// A saved trip, in the same pieces the planner uses, so both pages can share the map and lists.
+export type SavedTrip = { title: string; start: Place; stops: Place[]; end: Place; route: Route };
+
+export async function getTrip(id: string): Promise<SavedTrip> {
+  const response = await fetch(new URL(`/trips/${id}`, API_URL));
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(body?.error ?? `Loading the trip failed with status ${response.status}`);
+  }
+
+  // Must match SavedTrip in api/src/trips.ts. Stops and legs arrive in driving order.
+  const { title, stops: places, legs } = (await response.json()) as {
+    title: string;
+    stops: Place[];
+    legs: { distance: number; duration: number; geometry: Route["geometry"] }[];
+  };
+
+  return {
+    title,
+    // The API only saves trips with at least 2 places, so there's always a start and an end.
+    start: places[0],
+    stops: places.slice(1, -1),
+    end: places[places.length - 1],
+    // The road path is saved per leg, so join the legs back into one line and add up the totals.
+    route: {
+      geometry: { type: "LineString", coordinates: legs.flatMap((leg) => leg.geometry.coordinates) },
+      distance: legs.reduce((total, leg) => total + leg.distance, 0),
+      duration: legs.reduce((total, leg) => total + leg.duration, 0),
+      legs,
+    },
+  };
+}
