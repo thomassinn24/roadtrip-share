@@ -52,6 +52,23 @@ test("responses allow only the web app's origin", async () => {
   assert.equal(response.headers.get("access-control-allow-origin"), WEB_ORIGIN);
 });
 
+// The browser sends the login token in an Authorization header, which makes it ask permission
+// first (a CORS preflight). If the API refused, every save from the live site would fail.
+test("the web app may send an Authorization header", async () => {
+  const response = await fetch(`${baseUrl}/trips`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: WEB_ORIGIN,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,content-type",
+    },
+  });
+
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("access-control-allow-origin"), WEB_ORIGIN);
+  assert.match(response.headers.get("access-control-allow-headers") ?? "", /authorization/i);
+});
+
 // If validation let any of these through, the request would reach ORS with the fake
 // test key and come back as 502, so expecting 400 proves ORS was never called.
 for (const [description, search] of [

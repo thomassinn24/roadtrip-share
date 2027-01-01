@@ -9,7 +9,7 @@ import TripPlan from "./TripPlan";
 import { useSession } from "./useSession";
 
 export default function App() {
-  // Kept here, not inside Account, because saving will need the login token too (task 33).
+  // Kept here, not inside Account, because the Save button also depends on it.
   const session = useSession();
   // The trip lives here, above the search and the list, because both of them need it.
   // Start and end are separate from stops, so a trip always has exactly one of each.
@@ -64,7 +64,7 @@ export default function App() {
       <PlaceSearch onPick={handlePick} />
       <TripPlan start={start} stops={stops} end={end} />
       <RouteSummary route={route} error={routeError} isLoading={isRouteLoading} />
-      <SaveTrip places={start && end ? [start, ...stops, end] : []} canSave={route !== null} />
+      <SaveTrip places={start && end ? [start, ...stops, end] : []} canSave={route !== null} isLoggedIn={Boolean(session)} />
     </main>
   );
 }

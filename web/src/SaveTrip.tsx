@@ -6,6 +6,8 @@ type Props = {
   places: Place[];
   // True once a route has been found, so we never save a trip that can't be driven.
   canSave: boolean;
+  // Saving needs an account, so every saved trip has an owner.
+  isLoggedIn: boolean;
 };
 
 const MAX_TITLE_LENGTH = 100; // Must match the API's limit in api/src/app.ts.
@@ -20,7 +22,7 @@ function tripKey(places: Place[]): string {
   return places.map((place) => `${place.lat},${place.lng}`).join("|");
 }
 
-export default function SaveTrip({ places, canSave }: Props) {
+export default function SaveTrip({ places, canSave, isLoggedIn }: Props) {
   // null means "not edited", so the suggested title keeps following the start and end.
   const [customTitle, setCustomTitle] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -73,8 +75,8 @@ export default function SaveTrip({ places, canSave }: Props) {
             onChange={(event) => setCustomTitle(event.target.value)}
             maxLength={MAX_TITLE_LENGTH}
           />
-          <button type="submit" disabled={!canSave || isSaving || title.trim() === ""}>
-            {isSaving ? "Saving…" : "Save trip"}
+          <button type="submit" disabled={!isLoggedIn || !canSave || isSaving || title.trim() === ""}>
+            {!isLoggedIn ? "Log in to save" : isSaving ? "Saving…" : "Save trip"}
           </button>
         </div>
       </form>

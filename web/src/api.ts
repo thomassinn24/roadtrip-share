@@ -1,3 +1,5 @@
+import { supabase } from "./supabase";
+
 // Every call to our API goes through this file, so its address is set in one place.
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -47,9 +49,14 @@ export async function getRoute(places: Place[]): Promise<Route> {
 // Saves a trip. The API works out the route again itself, so only the title and places are sent.
 // Returns the new trip's ID, which is also its share link.
 export async function saveTrip(title: string, places: Place[]): Promise<string> {
+  // Asked for right before sending, not taken from React state: getSession() refreshes the token
+  // if it has expired (say, the laptop slept), so the API doesn't reject a save from a stale token.
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new ApiError("Log in to save your trip.");
+
   const response = await fetch(new URL("/trips", API_URL), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
     body: JSON.stringify({ title, places: places.map(({ name, lat, lng }) => ({ name, lat, lng })) }),
   });
   if (!response.ok) {

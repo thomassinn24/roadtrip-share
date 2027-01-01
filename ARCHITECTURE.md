@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-31, after task 32. **The MVP is finished and live.** Login is in progress: the web app can sign up, log in and log out, but the API doesn't check logins yet (tasks 33–37).
+Last updated: 2026-12-31, after task 33. **The MVP is finished and live.** Login is in progress: the web app can sign up, log in and log out, and sends the login token with each save, but the API doesn't check it yet (tasks 34–37).
 
 ## The pieces
 
@@ -29,7 +29,7 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Drawn on the map, with distance, time and errors shown below it |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. Built: `Trip`, `Stop` and `Leg` tables, with RLS on all of them. Built: saving and loading |
-| Supabase Auth | Sign-up and login with email and password. The browser talks to it directly through `@supabase/supabase-js` (`web/src/supabase.ts`) using the public URL and publishable key. "Confirm email" is off. | Built: sign up, log in, log out, session saved in localStorage and refreshed by the library. Planned: the API checks the login token on save (tasks 33–36) |
+| Supabase Auth | Sign-up and login with email and password. The browser talks to it directly through `@supabase/supabase-js` (`web/src/supabase.ts`) using the public URL and publishable key. "Confirm email" is off. | Built: sign up, log in, log out, session saved in localStorage and refreshed by the library. The Save button reads "Log in to save" when logged out, and `saveTrip` in `api.ts` sends `Authorization: Bearer <token>`, fetched with `getSession()` right before sending so an expired token gets refreshed first. Planned: the API checks the token (tasks 34–36) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place and the driving route line (`TripMap.tsx`) |
 
 ## Main request flows
