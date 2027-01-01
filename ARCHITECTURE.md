@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-31, after task 30. **The MVP is finished and live.**
+Last updated: 2026-12-31, after task 32. **The MVP is finished and live.** Login is in progress: the web app can sign up, log in and log out, but the API doesn't check logins yet (tasks 33–37).
 
 ## The pieces
 
@@ -25,10 +25,11 @@ Live API: https://roadtrip-share.onrender.com/health (API, on Render)
 
 | Piece | Job | Status |
 |---|---|---|
-| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), route summary (`RouteSummary.tsx`), title box and Save button (`SaveTrip.tsx`), saved trip page (`TripPage.tsx`), with all API calls in `api.ts` |
+| `web/` | React + TypeScript single-page app, built by Vite. Shows the UI and the map. Holds no secrets. | Built: place search box (`PlaceSearch.tsx`), trip list (`TripPlan.tsx`), map (`TripMap.tsx`), route summary (`RouteSummary.tsx`), title box and Save button (`SaveTrip.tsx`), saved trip page (`TripPage.tsx`), with all API calls in `api.ts`. Login form and Log out (`Account.tsx`), with the current session tracked by `useSession.ts` |
 | `api/` | Node + Express + TypeScript. The only code that talks to ORS and the database. Validates every request. | Built: `/health`, `/places`, CORS, `.env` loading, required settings checked at startup |
 | OpenRouteService (at `api.heigit.org`) | Turns "Seattle" into coordinates, and coordinates into a driving route. Needs a secret key. All calls live in `api/src/ors.ts`. | Built: place search and `POST /route` (validated and tested). Drawn on the map, with distance, time and errors shown below it |
 | Supabase Postgres | Stores trips, stops and legs. Accessed through Prisma, only by the API. | Project created (Postgres 17, US East). The Data API is off and RLS turns on automatically for new tables. Built: `Trip`, `Stop` and `Leg` tables, with RLS on all of them. Built: saving and loading |
+| Supabase Auth | Sign-up and login with email and password. The browser talks to it directly through `@supabase/supabase-js` (`web/src/supabase.ts`) using the public URL and publishable key. "Confirm email" is off. | Built: sign up, log in, log out, session saved in localStorage and refreshed by the library. Planned: the API checks the login token on save (tasks 33–36) |
 | MapLibre + OpenFreeMap | Draws the map in the browser. The tiles are free and need no key. | Built: map with a marker per place and the driving route line (`TripMap.tsx`) |
 
 ## Main request flows
@@ -77,7 +78,7 @@ Code goes in git, and settings live outside it.
 - **Prisma:** `api/prisma.config.ts` reads `api/.env` with Node's built-in `process.loadEnvFile()` when the file exists (no `dotenv` package). The Prisma client is generated into `api/src/generated/` by `npm install` (a `postinstall` script) and by `npm run build`. It isn't committed. Generating doesn't need the database, so Render can build without `DATABASE_URL`, which was checked with a clean copy.
 - **One database for everything:** local development and the live site use the same Supabase project. Migrations run from the laptop (`npx prisma migrate dev`) change the live database, and test trips saved locally show up in the live data.
 - **Documented:** each app's `.env.example` lists the settings without their real values.
-- Anything named `VITE_...` is built into the browser code, so it's public. Secrets never get that prefix.
+- Anything named `VITE_...` is built into the browser code, so it's public. Secrets never get that prefix. `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are public on purpose: the publishable key only lets the browser use Supabase Auth, because the Data API is off and the browser never touches the database.
 - **Secrets:** `ORS_API_KEY` and `DATABASE_URL` (which contains the database password) live only in `api/.env` and on Render. `DATABASE_URL` uses Supabase's **session pooler** (`...pooler.supabase.com:5432`), not the direct connection, because the direct host is IPv6-only and Render can't connect to IPv6 addresses.
 
 ## Testing

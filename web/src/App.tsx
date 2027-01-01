@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
+import Account from "./Account";
 import { ApiError, getRoute, type Place, type Route } from "./api";
 import PlaceSearch, { type PlaceRole } from "./PlaceSearch";
 import RouteSummary from "./RouteSummary";
 import SaveTrip from "./SaveTrip";
 import TripMap from "./TripMap";
 import TripPlan from "./TripPlan";
+import { useSession } from "./useSession";
 
 export default function App() {
+  // Kept here, not inside Account, because saving will need the login token too (task 33).
+  const session = useSession();
   // The trip lives here, above the search and the list, because both of them need it.
   // Start and end are separate from stops, so a trip always has exactly one of each.
   const [start, setStart] = useState<Place | null>(null);
@@ -55,6 +59,7 @@ export default function App() {
   return (
     <main>
       <h1>Road Trip Share</h1>
+      <Account session={session} />
       <TripMap start={start} stops={stops} end={end} route={route} />
       <PlaceSearch onPick={handlePick} />
       <TripPlan start={start} stops={stops} end={end} />

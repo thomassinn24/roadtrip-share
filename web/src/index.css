@@ -125,3 +125,31 @@ main {
   border-radius: 6px;
   cursor: pointer;
 }
+
+.account {
+  margin-bottom: 1.5rem;
+}
+
+.account form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.account input {
+  flex: 1;
+  min-width: 10rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  border: 1px solid #c4c9cf;
+  border-radius: 6px;
+}
+
+.account button {
+  padding: 0.5rem 1rem;
+  font: inherit;
+  background: white;
+  border: 1px solid #c4c9cf;
+  border-radius: 6px;
+  cursor: pointer;
+}

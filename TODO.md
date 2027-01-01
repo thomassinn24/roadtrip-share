@@ -1,6 +1,6 @@
 # TODO
 
-Status: **MVP done and live (2026-12-31). Now building login (tasks 31–37, planned 2026-12-31). Next is task 32.**
+Status: **MVP done and live (2026-12-31). Now building login (tasks 31–37, planned 2026-12-31). Next is task 33.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -68,7 +68,7 @@ Decided 2026-12-31: sign in with **email and password** (Supabase Auth, with con
 Done when, on the live site: I can sign up, log in, stay logged in after a refresh, and log out. Save only works when logged in, and the saved trip belongs to me. The API rejects saves without a valid login. A shared link still opens for someone who isn't logged in.
 
 - [x] 31. Supabase: turn on email and password sign-in and turn off "Confirm email" (you, in the dashboard). Put the project URL and publishable key in `web/.env` and `.env.example` (these are public values).
-- [ ] 32. Web: add `@supabase/supabase-js` (ask first). A sign-up and log-in form, showing the signed-in email with a Log out button, and staying signed in after a refresh.
+- [x] 32. Web: add `@supabase/supabase-js` (ask first). A sign-up and log-in form, showing the signed-in email with a Log out button, and staying signed in after a refresh.
 - [ ] 33. Web: show "Log in to save" instead of Save when signed out, and send the login token with each save.
 - [ ] 34. API: add `jose` (ask first) and check Supabase login tokens: the signature (from Supabase's public keys), the issuer, the audience and the expiry. Tests use keys made in the test.
 - [ ] 35. Database: a `User` table (its ID is the Supabase user ID) and `Trip.ownerId` (empty for trips saved before login). Migrate Supabase and the test database.
@@ -94,4 +94,4 @@ Done when, on the live site: I can sign up, log in, stay logged in after a refre
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 32: add `@supabase/supabase-js` to web, then build the sign-up and log-in form.
+Task 33: show "Log in to save" instead of Save when signed out, and send the login token with each save.
