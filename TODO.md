@@ -1,6 +1,6 @@
 # TODO
 
-Status: **MVP done and live (2026-12-31). Now building login (tasks 31–37, planned 2026-12-31). Next is task 34.**
+Status: **MVP done and live (2026-12-31). Now building login (tasks 31–37, planned 2026-12-31). Next is task 35.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -70,7 +70,7 @@ Done when, on the live site: I can sign up, log in, stay logged in after a refre
 - [x] 31. Supabase: turn on email and password sign-in and turn off "Confirm email" (you, in the dashboard). Put the project URL and publishable key in `web/.env` and `.env.example` (these are public values).
 - [x] 32. Web: add `@supabase/supabase-js` (ask first). A sign-up and log-in form, showing the signed-in email with a Log out button, and staying signed in after a refresh.
 - [x] 33. Web: show "Log in to save" instead of Save when signed out, and send the login token with each save.
-- [ ] 34. API: add `jose` (ask first) and check Supabase login tokens: the signature (from Supabase's public keys), the issuer, the audience and the expiry. Tests use keys made in the test.
+- [x] 34. API: add `jose` (ask first) and check Supabase login tokens: the signature (from Supabase's public keys), the issuer, the audience and the expiry. Tests use keys made in the test.
 - [ ] 35. Database: a `User` table (its ID is the Supabase user ID) and `Trip.ownerId` (empty for trips saved before login). Migrate Supabase and the test database.
 - [ ] 36. API: `POST /trips` answers 401 without a valid token, and saves the trip with its owner (creating the User row if needed) in the same transaction. Tests.
 - [ ] 37. Add the settings on Vercel and Render, push, and run through login and saving on the live site.
@@ -94,4 +94,4 @@ Done when, on the live site: I can sign up, log in, stay logged in after a refre
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 34: add `jose` to the API (approved 2026-12-31) and check Supabase login tokens, with tests that use keys made in the test.
+Task 35: add a `User` table (ID = Supabase user ID) and a nullable `Trip.ownerId`, then migrate the test database and Supabase.

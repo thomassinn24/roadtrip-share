@@ -1,5 +1,21 @@
 # Decisions
 
+## Checking login tokens in the API with jose and Supabase's public keys
+- **How this was decided:** I approved adding `jose`. Claude picked the approach (2026-12-31, task 34).
+- **Chose:**
+  - `jose` 6.3.1 (no dependencies of its own) checks each token in `api/src/auth.ts`.
+  - The check uses the public keys Supabase publishes at `/auth/v1/.well-known/jwks.json`. Our project signs with ES256 key pairs (checked 2026-12-31: one ES256 key listed).
+  - It checks the signature, the issuer (our project), the audience (`authenticated`, so the public key can't pass as a login), the expiry, and that the algorithm is ES256.
+  - Bad tokens become `InvalidLoginError` (to become 401). Failing to download the keys is a different error (to become a 5xx), so a Supabase outage doesn't tell users their login is wrong.
+- **Rejected:**
+  - **Asking Supabase about every token** (`supabase.auth.getUser(token)`): simplest and catches logged-out sessions immediately, but adds a network round trip to Supabase on every save and fails whenever Supabase is slow.
+  - **The shared JWT secret** (the older HS256 setup): one more secret to store on Render, and anyone holding it could forge logins.
+  - **Writing the check by hand with Node's crypto:** easy to get subtly wrong (algorithm confusion, key rotation, claim checks).
+- **Why:** checking locally is fast and needs no secret. jose caches the keys and refetches when it sees an unknown key ID, so a key rotation in Supabase needs no change here.
+- **Downside:**
+  - A token stays valid until it expires (an hour by default), even after the user logs out. Supabase can't revoke it early from our side.
+  - "Which jose errors mean a bad token" is a list we maintain. jose uses its generic error for a failed key download, so "any jose error means 401" would have been wrong. A test covers it.
+
 ## Login: email and password, and an account is needed only to save
 - **How this was decided:** I chose both (2026-12-31), from options Claude laid out.
 - **Chose:**
