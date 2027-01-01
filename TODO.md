@@ -1,6 +1,6 @@
 # TODO
 
-Status: **MVP done and live (2026-12-31). All 30 tasks are complete, and every item below was checked on the live site. Next: pick what to build from the Backlog.**
+Status: **MVP done and live (2026-12-31). Now building login (tasks 31–37, planned 2026-12-31). Next is task 31.**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -62,8 +62,22 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - [x] 29. Add rate limiting (ask before adding a library), with a test that too many requests are rejected.
 - [x] 30. Check the ORS key and database URL are set on Render (the database URL had to be added early, with task 24), redeploy, and run through the whole flow on the live site. Mention in the README that free Supabase projects pause after 7 days with no activity. Check rate limiting works per user behind Render's proxy (`trust proxy` set to 1), and that a saved trip's link opens directly on Vercel.
 
-## Backlog (not until the MVP is deployed)
-- Login, users and ownership checks
+## Login (after the MVP)
+Decided 2026-12-31: sign in with **email and password** (Supabase Auth, with confirmation emails off so anyone can try it right away). **Anyone can plan, but saving needs an account**, so every new trip has an owner. Shared links still open without logging in. The trips saved before login keep working, with no owner.
+
+Done when, on the live site: I can sign up, log in, stay logged in after a refresh, and log out. Save only works when logged in, and the saved trip belongs to me. The API rejects saves without a valid login. A shared link still opens for someone who isn't logged in.
+
+- [ ] 31. Supabase: turn on email and password sign-in and turn off "Confirm email" (you, in the dashboard). Put the project URL and publishable key in `web/.env` and `.env.example` (these are public values).
+- [ ] 32. Web: add `@supabase/supabase-js` (ask first). A sign-up and log-in form, showing the signed-in email with a Log out button, and staying signed in after a refresh.
+- [ ] 33. Web: show "Log in to save" instead of Save when signed out, and send the login token with each save.
+- [ ] 34. API: add `jose` (ask first) and check Supabase login tokens: the signature (from Supabase's public keys), the issuer, the audience and the expiry. Tests use keys made in the test.
+- [ ] 35. Database: a `User` table (its ID is the Supabase user ID) and `Trip.ownerId` (empty for trips saved before login). Migrate Supabase and the test database.
+- [ ] 36. API: `POST /trips` answers 401 without a valid token, and saves the trip with its owner (creating the User row if needed) in the same transaction. Tests.
+- [ ] 37. Add the settings on Vercel and Render, push, and run through login and saving on the live site.
+
+## Backlog
+- Ownership checks for editing, once trips can be edited
+- A "My trips" list
 - Publish, public trip page and Explore list
 - Recreate Trip, with tests (the most important feature after the MVP)
 - Remove and reorder stops
@@ -76,7 +90,8 @@ There's no login in the MVP. A saved trip can be viewed by anyone with its link,
 - Use the same TypeScript version in api/ and web/
 - A separate Supabase project for development, so local testing can't touch live data (found 2026-12-27, task 20)
 - Revisit Prisma 8 once its client package catches up, which also clears the `npm audit` warnings from the Prisma command-line tool
+- Benchmarks: measure API response times and web load time, and record the method and results (asked 2026-12-31)
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-The MVP is finished. Choose the next feature from the Backlog. The project brief's build order puts login next, then the editor's remove and reorder, publishing and Explore, then Recreate (the most important feature). Plan it as small tasks first, the same way as the MVP.
+Task 31: in the Supabase dashboard, turn on email and password sign-in and turn off "Confirm email". Then copy the project URL and publishable key for `web/.env`.

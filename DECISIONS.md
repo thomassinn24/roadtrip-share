@@ -1,5 +1,22 @@
 # Decisions
 
+## Login: email and password, and an account is needed only to save
+- **How this was decided:** I chose both (2026-12-31), from options Claude laid out.
+- **Chose:**
+  - Supabase Auth with email and password, with "Confirm email" turned off.
+  - Anyone can search and see routes, but saving needs an account, so every new trip has an owner.
+  - Shared links still open without logging in.
+  - Trips saved before login stay viewable, with no owner.
+- **Rejected:**
+  - **GitHub sign-in:** one click, but it needs a GitHub OAuth app and shuts out people without GitHub.
+  - **Magic links:** Supabase's free plan sends only a few emails an hour, which could block a live demo.
+  - **Keeping guest saving:** trips with no owner can't be edited or recreated later, and it's more cases to handle.
+  - **Requiring login for everything:** interviewers would have to sign up before seeing anything.
+- **Why:** the fastest way for anyone to try the app while still giving every saved trip an owner, which editing, publishing and Recreate all need.
+- **Downside:**
+  - With confirmation off, nobody checks that an email address is real, and there's no password reset without email.
+  - We store no passwords ourselves (Supabase does), but we depend on Supabase Auth's availability.
+
 ## Rate limiting with express-rate-limit, per IP, in memory
 - **How this was decided:** I approved adding `express-rate-limit`. Claude picked the limits and setup (2026-12-31, task 29).
 - **Chose:**
