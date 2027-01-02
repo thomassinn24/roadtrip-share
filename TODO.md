@@ -1,6 +1,6 @@
 # TODO
 
-Status: **MVP done and live (2026-12-31). Now building login (tasks 31–37, planned 2026-12-31). Next is task 37.**
+Status: **MVP done and live (2026-12-31). Login done and live (2027-01-01, tasks 31–37). Next: plan the next feature from the build order (publishing and Explore).**
 
 ## What "finished" means for the MVP
 One flow, deployed: enter a start and end, add stops, see the driving route on a map, save the trip.
@@ -73,7 +73,7 @@ Done when, on the live site: I can sign up, log in, stay logged in after a refre
 - [x] 34. API: add `jose` (ask first) and check Supabase login tokens: the signature (from Supabase's public keys), the issuer, the audience and the expiry. Tests use keys made in the test.
 - [x] 35. Database: a `User` table (its ID is the Supabase user ID) and `Trip.ownerId` (empty for trips saved before login). Migrate Supabase and the test database.
 - [x] 36. API: `POST /trips` answers 401 without a valid token, and saves the trip with its owner (creating the User row if needed) in the same transaction. Tests.
-- [ ] 37. Add the settings on Vercel and Render, push, and run through login and saving on the live site.
+- [x] 37. Add the settings on Vercel and Render, push, and run through login and saving on the live site.
 
 ## Backlog
 - Ownership checks for editing, once trips can be edited
@@ -94,4 +94,4 @@ Done when, on the live site: I can sign up, log in, stay logged in after a refre
 - Stop browsers from caching `GET /health`, so it can't say "ok" while the API is down (found 2026-12-23 during the CORS experiment)
 
 ## Next step
-Task 37: add `SUPABASE_URL` on Render (Environment tab) BEFORE pushing, because the API won't start without it. Then push, and run through login and saving on the live site.
+Plan the next feature. The build order in CLAUDE.md says publishing and Explore (a trip's visibility, a public trip page, an Explore list), then Recreate. Break it into tasks like the login section and ask the product questions first.

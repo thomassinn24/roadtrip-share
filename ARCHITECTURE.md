@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-31, after task 36. **The MVP is finished and live.** Login is built locally: saving needs a valid login and each new trip gets an owner. Task 37 puts it live.
+Last updated: 2026-12-31, after task 37. **The MVP is finished and live, and so is login** (2027-01-01): saving needs a valid login and each new trip gets an owner.
 
 ## The pieces
 
@@ -176,6 +176,11 @@ Limits stop one client from burning through the quota. They don't protect the *d
 - An impossible route answers `422 No driving route connects these places.`, a 20 KB body answers 413, and an unknown trip answers 404, which also shows Render reaches the database.
 - The public web bundle (1.2 MB) contains the API's address but not the ORS key or the database password.
 - The rate limiter counts each visitor's real address (`trust proxy 3`), and ignores faked ones.
+
+**Login checked on the live site (task 37)**
+- The first check after pushing found the API still accepting saves without a login: Render was still serving the previous deploy. The new deploy finished a few minutes later. The two test trips this created were deleted. Lesson: check the deployed behavior, not just the dashboard's "live".
+- Then: a save with no login answers 401 "Log in to save trips.", and a fake token answers 401 "Your login has expired…". An old shared trip still opens without logging in.
+- Logged in on Vercel, a save worked, and its link opened in a logged-out (incognito) window. In the database, that trip's `ownerId` matches a `User` row. Trips from before login still have no owner.
 
 **What would change at scale**
 - Split MapLibre into its own bundle that loads after the page appears (it's most of the 1.2 MB bundle), or host our own map tiles instead of relying on OpenFreeMap's free servers.
