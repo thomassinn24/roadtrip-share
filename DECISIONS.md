@@ -1,5 +1,21 @@
 # Decisions
 
+## User table keyed by the Supabase user ID, and an optional trip owner
+- **How this was decided:** Claude picked the design (2027-01-01, task 35), following the login decision that every new trip has an owner.
+- **Chose:**
+  - A `User` table whose `id` is the Supabase Auth user ID. It holds only `createdAt` for now.
+  - `Trip.ownerId`, nullable, with a foreign key to `User` and an index.
+  - Created on the test database with `migrate dev`, applied to Supabase with `migrate deploy`.
+- **Rejected:**
+  - **Our own generated user ID plus a `supabaseId` column:** one more lookup on every request, for no benefit while Supabase is the only login.
+  - **A foreign key straight to Supabase's `auth.users` table:** ties our schema to Supabase's internal schema, which Prisma doesn't manage and the test database doesn't have.
+  - **Making `ownerId` required:** the 6 trips saved before login would need a fake owner or deleting.
+  - **Copying the email into `User`:** a second copy that can go stale. Supabase already has it.
+- **Why:** the simplest link from a verified token to our data. The nullable column keeps old shared links working.
+- **Downside:**
+  - The database can't stop a new trip from having no owner. The API has to enforce it, and a test must cover it (task 36).
+  - A `User` row appears only when someone first saves, so users who never save aren't in our table.
+
 ## Checking login tokens in the API with jose and Supabase's public keys
 - **How this was decided:** I approved adding `jose`. Claude picked the approach (2026-12-31, task 34).
 - **Chose:**

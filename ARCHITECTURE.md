@@ -4,7 +4,7 @@ Road Trip Share lets you build a road trip (a start, an end and stops), see the 
 
 This document is for explaining the system in interviews. **Built** means it exists in the code today. **Planned** means it's in [TODO.md](TODO.md) but not written yet. The reasons behind each choice are in [DECISIONS.md](DECISIONS.md).
 
-Last updated: 2026-12-31, after task 34. **The MVP is finished and live.** Login is in progress: the web app can sign up, log in and log out, and sends the login token with each save. The API has a tested token checker (`api/src/auth.ts`) but doesn't use it on any route yet (tasks 35–37).
+Last updated: 2026-12-31, after task 35. **The MVP is finished and live.** Login is in progress: the web app can sign up, log in and log out, and sends the login token with each save. The API has a tested token checker (`api/src/auth.ts`) and the database has `User` and `Trip.ownerId`, but saving doesn't use them yet (tasks 36–37).
 
 ## The pieces
 
@@ -59,17 +59,20 @@ Render calls `GET /health` to decide whether a deploy is live. The web page stop
 4. Save sends `POST /trips` with `{ title, places: [{ name, lat, lng }, ...] }`. **The web side is built (task 26):** `SaveTrip.tsx` shows a title box that starts as "<start> to <end>" ("Seattle, WA, USA" becomes "Seattle") and follows the start and end until the user types their own. Save is disabled until a route has been found, so a trip that can't be driven can't be saved, and it's disabled while saving to prevent double saves. After saving, it shows the share link (`/trips/<id>`) with a Copy button. The link and any save error are tied to the exact places they came from: they're shown only while the trip still has those places, worked out on each render rather than cleared in an effect, so changing the trip hides them. **Validation is built (task 23):** the title must be 1–100 characters, there must be 2–25 places, and each needs a name of 1–200 characters and valid coordinates. Only those fields are kept, trimmed. **Saving is built (task 24):** the API asks ORS for the route again (`getDrivingRoute`), cuts the path into one piece per leg using ORS's `way_points` (`splitRouteIntoLegs`), then `saveTrip` in `trips.ts` writes the Trip, its Stops and its Legs in **one database transaction** and returns 201 with `{ id }`. If ORS finds no road, the answer is 422. If ORS fails, it's 502. If the database fails, it's 500. In each case nothing is saved. A real Seattle → Portland → San Francisco save took about 2.7 s: roughly 1 s for ORS, and the rest is database round trips from the laptop to Virginia.
 5. **Loading is built (task 25):** `GET /trips/:id` returns `{ id, title, createdAt, stops, legs }`, with stops in order and each leg's `fromPosition`, `toPosition`, distance, duration and road path. It's one database query and never calls ORS. Anything that isn't a UUID, and any UUID with no trip, gets the same `404 Trip not found.` A real 300 km trip loads in about 0.8 s, and the response is 42 KB, almost all of it the road path. **The page is built (task 27):** `main.tsx` reads the address once. `/trips/<id>` shows `TripPage.tsx`, and anything else shows the planner (`App.tsx`). `getTrip` in `api.ts` turns the response into the same start, stops, end and route the planner uses, joining the legs' paths into one line and adding up their distances and times, so both pages share `TripMap`, `TripPlan` and `RouteSummary`. The page is read-only and shows "Loading trip…", the trip, or an error such as "Trip not found." On Vercel, `web/vercel.json` serves `index.html` for `/trips/<id>`, because no file exists at that address. Vite's dev server does this by itself.
 
-## Data model (built; MVP subset)
+## Data model (built: MVP plus users)
 The schema lives in `api/prisma/schema.prisma`. Each change becomes a migration in `api/prisma/migrations/`: plain SQL files that are committed, so the database's history can be reviewed and replayed.
-- **Trip (built):** `id` (a UUID made by Postgres's `gen_random_uuid()`), `title`, `createdAt`
+- **User (built, task 35):** `id` is the Supabase Auth user ID (the login token's `sub`), not one we generate, so a logged-in request maps straight to its row. Only `createdAt` besides. Email and password stay in Supabase Auth.
+- **Trip (built):** `id` (a UUID made by Postgres's `gen_random_uuid()`), `title`, `createdAt`, `ownerId` (points at User; empty only for the trips saved before login, and the API will require it for new saves from task 36). Indexed for finding a user's trips.
 - **Stop (built):** `tripId`, `position` (0 is the start, then the stops, then the end), `name`, `lat`, `lng`. A unique rule on `(tripId, position)` means two stops can't share a place in the order.
 - **Leg (built):** `tripId`, `fromStopId`, `toStopId`, `distance` (meters), `duration` (seconds), `geometry` (the road path as GeoJSON, stored as `jsonb`). A unique rule on `fromStopId` means a stop starts at most one leg.
-- **Deleting:** deleting a trip deletes its stops and legs (`ON DELETE CASCADE`), so no rows are left pointing at a trip that's gone.
+- **Deleting:** deleting a trip deletes its stops and legs (`ON DELETE CASCADE`), so no rows are left pointing at a trip that's gone. Deleting a User sets their trips' `ownerId` to empty (`ON DELETE SET NULL`, Prisma's default for an optional link). The app never deletes users yet.
 - **Indexes:** Postgres doesn't index foreign keys by itself. `Stop` lookups by trip use the `(tripId, position)` unique index, and `Leg` has its own index on `tripId`.
-- **Row-level security:** on for all four tables (`Trip`, `Stop`, `Leg`, `_prisma_migrations`), checked in `pg_class.relrowsecurity` after the migrations. No policies are written, so only the table owner, our API, can read or write.
+- **Row-level security:** on for every table (`User`, `Trip`, `Stop`, `Leg`, `_prisma_migrations`). `User` got it automatically from Supabase's `ensure_rls` trigger, checked in `pg_class.relrowsecurity` after the migrations. No policies are written, so only the table owner, our API, can read or write.
 - **Checked against the real database:** a trip with 2 stops and 1 leg saved and loaded in order, a duplicate position and a second leg from the same stop were refused (Prisma error `P2002`), and deleting the trip left 0 stops and 0 legs.
 
-The full design adds User, Photo, visibility and `recreatedFromId` after the MVP (see CLAUDE.md).
+- **Migrating users in (task 35):** the migration only adds (a nullable column, a table, an index, a foreign key), so the live API kept working before its code was updated. It was created against the local test database with `migrate dev`, then applied to Supabase with `migrate deploy`, which runs committed SQL and never resets anything. After it: 6 trips, 0 with an owner, 0 users.
+
+The full design adds Photo, visibility and `recreatedFromId` later (see CLAUDE.md).
 
 ## Configuration
 Code goes in git, and settings live outside it.

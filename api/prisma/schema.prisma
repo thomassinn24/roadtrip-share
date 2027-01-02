@@ -13,15 +13,31 @@ datasource db {
   provider = "postgresql"
 }
 
+// Someone with an account. Supabase Auth stores the email and password; this row exists so trips
+// can point at their owner with a real foreign key.
+model User {
+  // Supabase's user ID (the token's "sub"), not one we generate, so no lookup is needed to go
+  // from a login to this row.
+  id        String   @id @db.Uuid
+  createdAt DateTime @default(now())
+  trips     Trip[]
+}
+
 model Trip {
   // A random UUID made by Postgres (gen_random_uuid uses a cryptographically secure random generator).
-  // With no login yet, the trip's link is the only thing protecting it, so the ID must be unguessable:
+  // A shared trip's link is the only thing protecting it, so the ID must be unguessable:
   // 122 random bits, unlike 1, 2, 3, which would let anyone list every trip.
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   title     String
   createdAt DateTime @default(now())
+  // Empty only for trips saved before login existed. Every new trip gets an owner (the API requires it).
+  ownerId   String?  @db.Uuid
+  owner     User?    @relation(fields: [ownerId], references: [id])
   stops     Stop[]
   legs      Leg[]
+
+  // For finding a user's trips (the planned "My trips" list and ownership checks).
+  @@index([ownerId])
 }
 
 // One place in a trip. The start is position 0, then the stops, then the end.
