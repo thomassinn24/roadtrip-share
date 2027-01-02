@@ -1,6 +1,7 @@
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
+import { createLoginVerifier, InvalidLoginError, type LoginUser } from "./auth.js";
 import { createPrisma } from "./db.js";
 import { getDrivingRoute, NoRouteError, searchPlaces, type Point, type Route } from "./ors.js";
 import { loadTrip, saveTrip, type TripInput } from "./trips.js";
@@ -16,6 +17,8 @@ function requireEnv(name: string): string {
 
 const webOrigin = requireEnv("WEB_ORIGIN");
 const orsApiKey = requireEnv("ORS_API_KEY");
+// Public (it's also in the web app), but required: it's where the keys for checking logins come from.
+const verifyLoginToken = createLoginVerifier(requireEnv("SUPABASE_URL"));
 
 // Exported so tests can check what was saved, and clear the test database between tests.
 export const prisma = createPrisma(requireEnv("DATABASE_URL"));
@@ -158,7 +161,33 @@ function parseTripInput(body: unknown): TripInput | string {
   };
 }
 
+// The user behind a request, from its "Authorization: Bearer <token>" header. Answers the request
+// itself (401 or 503) and returns null if there's no usable login.
+async function requireLogin(req: express.Request, res: express.Response): Promise<LoginUser | null> {
+  const token = req.get("Authorization")?.match(/^Bearer (.+)$/)?.[1];
+  if (!token) {
+    res.status(401).json({ error: "Log in to save trips." });
+    return null;
+  }
+  try {
+    return await verifyLoginToken(token);
+  } catch (error) {
+    if (error instanceof InvalidLoginError) {
+      res.status(401).json({ error: "Your login has expired. Please log in again." });
+      return null;
+    }
+    // We couldn't get Supabase's keys, so we don't know either way. Not the user's fault.
+    console.error(error);
+    res.status(503).json({ error: "Couldn't check your login right now. Please try again." });
+    return null;
+  }
+}
+
 app.post("/trips", orsRateLimit, async (req, res) => {
+  // Checked first, so requests without a login never use our OpenRouteService quota.
+  const user = await requireLogin(req, res);
+  if (!user) return;
+
   const trip = parseTripInput(req.body);
   if (typeof trip === "string") {
     res.status(400).json({ error: trip });
@@ -181,7 +210,7 @@ app.post("/trips", orsRateLimit, async (req, res) => {
 
   try {
     // 201 Created, with the new trip's ID. The ID is its share link, so it's all the browser needs.
-    res.status(201).json({ id: await saveTrip(prisma, trip, route) });
+    res.status(201).json({ id: await saveTrip(prisma, user.id, trip, route) });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Couldn't save the trip. Please try again." });

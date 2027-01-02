@@ -1,5 +1,21 @@
 # Decisions
 
+## Saving requires a login: checked first, owner written in the save transaction
+- **How this was decided:** Claude picked the details (2027-01-01, task 36), following the decision that saving needs an account.
+- **Chose:**
+  - `POST /trips` checks the login before validation and before calling ORS. No token or a bad one gets 401. Failing to get Supabase's keys gets 503.
+  - The User row is created inside the save transaction, with `createMany({ skipDuplicates: true })`, which Prisma sends as `INSERT ... ON CONFLICT DO NOTHING`.
+  - `SUPABASE_URL` is a required setting: the API won't start without it.
+- **Rejected:**
+  - **Prisma's `upsert`:** logging its SQL showed a SELECT followed by an INSERT, so two first saves at the same moment could both try to insert and one would fail. `ON CONFLICT DO NOTHING` is one statement. Three parallel inserts made exactly one row with no errors.
+  - **Creating the User on login (a separate endpoint):** an extra request and route for no benefit now. Users who never save don't need a row.
+  - **Validating before checking the login:** would spend effort on, and give feedback to, anonymous callers. Checking first keeps ORS quota for logged-in users.
+  - **One error message for every bad token:** kept to two (no login vs. expired or invalid) so the web app can say something useful.
+- **Why:** every new trip gets an owner, enforced where it can't be skipped, and a failed save leaves no stray User row.
+- **Downside:**
+  - "Your login has expired" is also shown for forged or junk tokens. That's fine for real users, who only ever send a token from Supabase.
+  - The 503 path isn't covered by an app test (see ARCHITECTURE.md, Testing).
+
 ## User table keyed by the Supabase user ID, and an optional trip owner
 - **How this was decided:** Claude picked the design (2027-01-01, task 35), following the login decision that every new trip has an owner.
 - **Chose:**

@@ -1,52 +1,24 @@
 import assert from "node:assert/strict";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
-import { exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWTPayload } from "jose";
+import { generateKeyPair } from "jose";
 import { createLoginVerifier, InvalidLoginError } from "./auth.js";
+import { startFakeSupabase } from "./fakeSupabase.test-helper.js";
 
-// A stand-in for Supabase: our own key pair, with the public half served at the same path
-// Supabase uses. Tokens are signed here with the private half, like Supabase signs real ones.
+const USER_ID = "8f14e45f-ceea-467a-9575-6c5f8b3c2d11"; // The fake Supabase's default user.
 const KEY_ID = "test-key";
-let privateKey: CryptoKey;
-let jwksServer: Server;
-let supabaseUrl: string;
-let jwksStatus = 200;
+let supabase: Awaited<ReturnType<typeof startFakeSupabase>>;
 let verifyLoginToken: (token: string) => Promise<unknown>;
 
 before(async () => {
-  const keyPair = await generateKeyPair("ES256");
-  privateKey = keyPair.privateKey;
-  const jwks = { keys: [{ ...(await exportJWK(keyPair.publicKey)), kid: KEY_ID, alg: "ES256" }] };
-
-  jwksServer = createServer((request, response) => {
-    if (request.url !== "/auth/v1/.well-known/jwks.json") return void response.writeHead(404).end();
-    response.writeHead(jwksStatus, { "Content-Type": "application/json" }).end(JSON.stringify(jwks));
-  });
-  jwksServer.listen(0);
-  await new Promise((resolve) => jwksServer.once("listening", resolve));
-  supabaseUrl = `http://localhost:${(jwksServer.address() as AddressInfo).port}`;
-  verifyLoginToken = createLoginVerifier(supabaseUrl);
+  supabase = await startFakeSupabase();
+  verifyLoginToken = createLoginVerifier(supabase.url);
 });
 
 after(() => {
-  jwksServer.close();
+  supabase.close();
 });
 
-const USER_ID = "8f14e45f-ceea-467a-9575-6c5f8b3c2d11";
-
-// A token like the ones Supabase gives a logged-in user, with any part swapped out.
-function makeToken(
-  options: { payload?: JWTPayload; issuer?: string; audience?: string; expiresIn?: string | number; key?: CryptoKey } = {},
-): Promise<string> {
-  return new SignJWT({ sub: USER_ID, email: "driver@example.com", ...options.payload })
-    .setProtectedHeader({ alg: "ES256", kid: KEY_ID })
-    .setIssuer(options.issuer ?? `${supabaseUrl}/auth/v1`)
-    .setAudience(options.audience ?? "authenticated")
-    .setIssuedAt()
-    .setExpirationTime(options.expiresIn ?? "1h")
-    .sign(options.key ?? privateKey);
-}
+const makeToken = (options?: Parameters<typeof supabase.makeToken>[0]) => supabase.makeToken(options);
 
 test("a valid login token gives the user's ID and email", async () => {
   assert.deepEqual(await verifyLoginToken(await makeToken()), { id: USER_ID, email: "driver@example.com" });
@@ -80,15 +52,15 @@ for (const [description, tokenFor] of [
 
 // If Supabase is down, a logged-in user should see "try again", not "your login is invalid".
 test("a failed key download is not reported as an invalid login", async () => {
-  jwksStatus = 500;
+  supabase.setJwksStatus(500);
   try {
     // A fresh verifier, so it hasn't already cached the keys.
-    const verify = createLoginVerifier(supabaseUrl);
+    const verify = createLoginVerifier(supabase.url);
     const error = await verify(await makeToken()).catch((error: unknown) => error);
     assert.ok(error instanceof Error);
     assert.ok(!(error instanceof InvalidLoginError), `got InvalidLoginError: ${error.message}`);
   } finally {
-    jwksStatus = 200;
+    supabase.setJwksStatus(200);
   }
 });
 

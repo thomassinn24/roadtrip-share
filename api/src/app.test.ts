@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, test, type TestContext } from "node:test";
 import { userInfo } from "node:os";
 import { promisify } from "node:util";
+import { startFakeSupabase } from "./fakeSupabase.test-helper.js";
 
 const WEB_ORIGIN = "http://localhost:5173";
 
@@ -17,6 +18,12 @@ process.env.DATABASE_URL =
 if (process.env.DATABASE_URL.includes("supabase")) {
   throw new Error("Tests must not run against Supabase: they delete every trip.");
 }
+// Logins are checked against this stand-in's keys instead of the real Supabase's.
+const supabase = await startFakeSupabase();
+process.env.SUPABASE_URL = supabase.url;
+// The fake Supabase's default user, and a valid login for them.
+const USER_ID = "8f14e45f-ceea-467a-9575-6c5f8b3c2d11";
+const LOGIN_TOKEN = await supabase.makeToken();
 const { app, prisma } = await import("./app.js");
 
 let server: ReturnType<typeof app.listen>;
@@ -32,10 +39,12 @@ before(async () => {
 // Every test starts with an empty database, so one test's trips can't affect another's.
 beforeEach(async () => {
   await prisma.trip.deleteMany(); // Stops and legs go with them (ON DELETE CASCADE).
+  await prisma.user.deleteMany();
 });
 
 after(async () => {
   server.close();
+  supabase.close();
   await prisma.$disconnect();
 });
 
@@ -235,10 +244,15 @@ for (const [description, body] of [
 
 // --- POST /trips ---
 
-function postTrip(body?: unknown) {
+// Logged in as USER_ID unless told otherwise. null sends no Authorization header at all.
+function postTrip(body?: unknown, token: string | null = LOGIN_TOKEN) {
   return fetch(`${baseUrl}/trips`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Forwarded-For": freshIp() },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Forwarded-For": freshIp(),
+      ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -293,6 +307,8 @@ test("POST /trips saves the trip, its stops in order and one leg per pair of sto
     include: { stops: { orderBy: { position: "asc" } }, legs: { include: { fromStop: true, toStop: true } } },
   });
   assert.equal(saved.title, "Seattle to Eugene"); // trimmed
+  assert.equal(saved.ownerId, USER_ID, "the trip belongs to the logged-in user");
+  assert.equal(await prisma.user.count({ where: { id: USER_ID } }), 1, "their User row was created");
   assert.deepEqual(
     saved.stops.map(({ position, name, lat, lng }) => ({ position, name, lat, lng })),
     [
@@ -345,6 +361,58 @@ test("POST /trips saves nothing if the database fails halfway (one transaction)"
   assert.deepEqual(await response.json(), { error: "Couldn't save the trip. Please try again." });
   assert.equal(await prisma.trip.count(), 0);
   assert.equal(await prisma.stop.count(), 0, "the stops written before the failure were rolled back");
+  assert.equal(await prisma.user.count(), 0, "the new User row was rolled back too");
+});
+
+test("POST /trips reuses the User row on a user's second save", async (t) => {
+  fakeOrs(t, () => Response.json(ORS_ROUTE));
+
+  assert.equal((await postTrip(VALID_TRIP)).status, 201);
+  assert.equal((await postTrip(VALID_TRIP)).status, 201);
+
+  assert.equal(await prisma.user.count(), 1);
+  assert.equal(await prisma.trip.count({ where: { ownerId: USER_ID } }), 2);
+});
+
+test("POST /trips saves a different user's trip under their own ID", async (t) => {
+  fakeOrs(t, () => Response.json(ORS_ROUTE));
+  const otherUser = "0c9d8e7f-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
+
+  const response = await postTrip(VALID_TRIP, await supabase.makeToken({ payload: { sub: otherUser } }));
+
+  assert.equal(response.status, 201);
+  const { id } = await response.json();
+  assert.equal((await prisma.trip.findUniqueOrThrow({ where: { id } })).ownerId, otherUser);
+});
+
+// Without a usable login: 401, before ORS is called (no quota used) and before anything is saved.
+for (const [description, headers] of [
+  ["no Authorization header", async () => ({})],
+  ["an empty Bearer token", async () => ({ Authorization: "Bearer " })],
+  ["a scheme other than Bearer", async () => ({ Authorization: `Basic ${LOGIN_TOKEN}` })],
+  ["an expired token", async () => ({ Authorization: `Bearer ${await supabase.makeToken({ expiresIn: 0 })}` })],
+  ["a token for the wrong audience", async () => ({ Authorization: `Bearer ${await supabase.makeToken({ audience: "anon" })}` })],
+  ["junk", async () => ({ Authorization: "Bearer not-a-token" })],
+] as const) {
+  test(`POST /trips answers 401 for ${description}, without calling ORS or saving`, async (t) => {
+    const orsCalls = fakeOrs(t, () => Response.json(ORS_ROUTE));
+
+    const response = await fetch(`${baseUrl}/trips`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": freshIp(), ...(await headers()) },
+      body: JSON.stringify(VALID_TRIP),
+    });
+
+    assert.equal(response.status, 401);
+    assert.match((await response.json()).error, /log in/i);
+    assert.equal(orsCalls.length, 0);
+    assert.equal(await prisma.trip.count(), 0);
+    assert.equal(await prisma.user.count(), 0);
+  });
+}
+
+test("a missing login is reported before invalid input", async () => {
+  assert.equal((await postTrip({}, null)).status, 401);
 });
 
 test("POST /trips saves nothing and answers 502 when ORS fails", async (t) => {
@@ -583,15 +651,17 @@ test("every route allows 120 requests a minute per IP", async () => {
   assert.equal(response.status, 429);
 });
 
-test("the API refuses to start without WEB_ORIGIN", async () => {
-  const env = { ...process.env };
-  delete env.WEB_ORIGIN;
+for (const setting of ["WEB_ORIGIN", "SUPABASE_URL"]) {
+  test(`the API refuses to start without ${setting}`, async () => {
+    const env = { ...process.env };
+    delete env[setting];
 
-  // A separate process, because this one has already loaded app.ts with WEB_ORIGIN set.
-  const run = promisify(execFile)(process.execPath, ["--import", "tsx", "src/index.ts"], { env });
+    // A separate process, because this one has already loaded app.ts with every setting in place.
+    const run = promisify(execFile)(process.execPath, ["--import", "tsx", "src/index.ts"], { env });
 
-  await assert.rejects(run, (error: Error & { stderr: string }) => {
-    assert.match(error.stderr, /WEB_ORIGIN is not set/);
-    return true;
+    await assert.rejects(run, (error: Error & { stderr: string }) => {
+      assert.match(error.stderr, new RegExp(`${setting} is not set`));
+      return true;
+    });
   });
-});
+}

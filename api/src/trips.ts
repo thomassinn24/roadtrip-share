@@ -8,14 +8,20 @@ export type TripInput = { title: string; places: { name: string; lat: number; ln
 // some of its stops and no route.
 // The route is fetched before this is called, so the transaction never stays open while we wait
 // on OpenRouteService: an open transaction holds a database connection the whole time.
-export async function saveTrip(prisma: PrismaClient, input: TripInput, route: Route): Promise<string> {
+export async function saveTrip(prisma: PrismaClient, ownerId: string, input: TripInput, route: Route): Promise<string> {
   const legGeometries = splitRouteIntoLegs(route);
 
   return prisma.$transaction(async (tx) => {
+    // The User row is made the first time someone saves. This becomes one
+    // INSERT ... ON CONFLICT DO NOTHING, so two first saves at once can't collide. (Prisma's
+    // upsert was checked and sends a SELECT then an INSERT, which can.)
+    await tx.user.createMany({ data: [{ id: ownerId }], skipDuplicates: true });
+
     // Stops are created with the trip. Their position is their order: 0 is the start.
     const trip = await tx.trip.create({
       data: {
         title: input.title,
+        ownerId,
         stops: { create: input.places.map((place, position) => ({ position, ...place })) },
       },
       include: { stops: { orderBy: { position: "asc" } } },

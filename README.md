@@ -23,7 +23,8 @@ You need Node 22 or newer.
 cp api/.env.example api/.env
 cp web/.env.example web/.env
 #    Then fill in api/.env: ORS_API_KEY (free at openrouteservice.org) and
-#    DATABASE_URL (Supabase > Connect > Session pooler). See the comments in the file.
+#    DATABASE_URL (Supabase > Connect > Session pooler) and SUPABASE_URL (the project URL).
+#    Fill in web/.env too: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY. See the comments in each file.
 
 # 2. Start the API on http://localhost:3001
 cd api
@@ -57,8 +58,8 @@ Every push to `main` redeploys both apps.
 
 | App | Host | Settings |
 |---|---|---|
-| api | Render, root directory `api` | `WEB_ORIGIN` = the web app's address, with no slash at the end. `ORS_API_KEY` and `DATABASE_URL` (secrets, same as in `api/.env`) |
-| web | Vercel, root directory `web` | `VITE_API_URL` = the API's address, with no slash at the end |
+| api | Render, root directory `api` | `WEB_ORIGIN` = the web app's address, with no slash at the end. `ORS_API_KEY` and `DATABASE_URL` (secrets, same as in `api/.env`). `SUPABASE_URL` = the Supabase project URL (public, used to check logins) |
+| web | Vercel, root directory `web` | `VITE_API_URL` = the API's address, with no slash at the end. `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (public, same as in `web/.env`) |
 
 New database migrations are applied from a laptop with `npx prisma migrate dev` (there's one Supabase database for now).
 
